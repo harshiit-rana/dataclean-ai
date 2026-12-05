@@ -16,6 +16,7 @@ from typing import Awaitable, cast
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from app import __version__
 from app.config import get_settings
 
 router = APIRouter()
@@ -26,7 +27,7 @@ READY_TIMEOUT_SECONDS = 2.0
 
 @router.get("/health")
 async def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "version": __version__}
 
 
 async def _redis_answers(url: str) -> bool:

@@ -11,7 +11,7 @@ client = TestClient(app)
 
 
 def test_liveness_is_constant():
-    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/health").json() == {"status": "ok", "version": "1.0.0"}
 
 
 def test_readiness_fails_when_redis_is_down(monkeypatch):

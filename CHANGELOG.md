@@ -1,0 +1,48 @@
+# Changelog
+
+Versions follow [semantic versioning](https://semver.org). The version is set in `backend/app/__init__.py`
+(`__version__`, also returned by `GET /health`) and `frontend/package.json`; keep them in step.
+
+## 1.0.0 (2026-12-06)
+
+The first release. Everything built so far is described in [STATUS.md](STATUS.md); this is the short version.
+
+### What it does
+
+- **Cleaning with a human in the loop.** Upload a CSV and say what it is for. The app profiles it, ranks the problems
+  against your goal and proposes each fix as a card (found, proposed action, reasoning, tradeoff). Nothing changes
+  until you approve it; a declined card's reason is recorded verbatim in the audit report.
+- **Cleaning towards a model.** Name the column to predict and the checks change: leakage, target problems, split
+  readiness, entities that would land on both sides of a split, business rules no statistic can find.
+- **Modelling with strict evaluation.** Sealed holdouts, repeated cross-validation, calibration, chance-level
+  checks, an improvement loop whose every decision is tested against the held-out answers being flipped
+  (`test_evaluation_integrity.py`), and a plain verdict when no model beats guessing.
+- **Reuse.** Run history and comparison, applying a session to a new file with a drift check, an exported
+  `predict.py` and clean script, PDF and HTML audit reports, and projects kept until you delete them.
+- **Running it.** Background workers with resumable jobs; Redis checkpoints that survive restarts; hashed
+  per-session and per-project tokens (no user accounts); optional rate, storage and job limits for a hosted
+  instance; a development compose file and, new in this release, a production one (`docker-compose.prod.yml`:
+  built frontend behind nginx, tokens required). An LLM key (Anthropic or Groq) is needed for the profiling and
+  explanation agents; none is needed to start the app.
+
+### Fixed just before release
+
+- The backend could fail to start on an empty Redis when the worker created the checkpoint index first (#141).
+
+### Known limits
+
+- **No TLS.** The production setup serves plain HTTP on one port. Put an HTTPS reverse proxy in front before it faces
+  the internet (README, "Hosting it for other people").
+- **No user accounts.** Access is by per-session and per-project tokens (#102). Lose the token and the project is
+  unreachable.
+- **Probabilities on many-class data with rare classes can be poor.** On the MIC task the app's log loss is worse
+  than predicting the class shares, because class weights trade calibration for rare-class recall (#140). The app
+  says so when it happens.
+- **Not the most accurate AutoML.** On the TabArena tasks it is level with a tuned random forest and behind FLAML
+  (median relative error 1.015 against FLAML's 1.036; docs/benchmarks/README.md). Gradient-boosting libraries and
+  deep learning are deferred (#52).
+- **Accessibility not checked with a screen reader.** Automated axe and contrast checks and a keyboard-only
+  walkthrough were done (#101, docs/accessibility/keyboard-audit.md); the NVDA/VoiceOver walkthrough has not (#121).
+- **The upgrade to React Router 7 was checked with automated tests and by loading every page without a backend**, not
+  yet by clicking through a whole session with real data.
+- **Only CSV files.** Excel upload is deferred.

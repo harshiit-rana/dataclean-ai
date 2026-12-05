@@ -28,6 +28,7 @@ from app.api import (
     routes_undo,
     routes_upload,
 )
+from app import __version__
 from app.core.request_context import RequestIdMiddleware
 from app.config import get_settings
 from app.core.errors import register_exception_handlers
@@ -138,7 +139,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="DataClean AI", lifespan=lifespan)
+    app = FastAPI(title="DataClean AI", version=__version__, lifespan=lifespan)
 
     app.add_middleware(
         CORSMiddleware,

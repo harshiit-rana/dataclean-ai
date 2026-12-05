@@ -9,7 +9,8 @@ If you're cleaning data to train a model, name the column you want to predict an
 changes what it looks for -- see "Cleaning towards a model" below.
 
 For the whole picture in one place -- what's built, what was deliberately left out, what's
-planned next and what the known limitations are -- see **[STATUS.md](STATUS.md)**.
+planned next and what the known limitations are -- see **[STATUS.md](STATUS.md)**. Release notes and the
+limits of the current version are in **[CHANGELOG.md](CHANGELOG.md)** (version 1.0.0).
 
 ## Before you start: get an LLM API key
 
