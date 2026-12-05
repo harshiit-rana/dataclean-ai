@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -17,6 +17,9 @@ import { DemoCard } from "@/components/landing/DemoCard";
 import { useReveal } from "@/components/landing/useReveal";
 import { START_PATH } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+
+// The 3D scene pulls in three.js; only this page loads it, in its own chunk, after the page has painted (#152).
+const HeroScene = lazy(() => import("@/components/landing/HeroScene"));
 
 /** The landing page (#151). It says what the tool does mostly by showing it: a working suggestion card, small
  * pieces of the real interface, and numbers measured in docs/benchmarks. Nothing here is invented. */
@@ -61,7 +64,9 @@ function Hero() {
           </div>
         </div>
         <div className="relative aspect-square w-full max-w-[560px] justify-self-center lg:justify-self-end">
-          <SceneFallback />
+          <Suspense fallback={<SceneFallback />}>
+            <HeroScene fallback={<SceneFallback />} />
+          </Suspense>
         </div>
       </div>
     </section>

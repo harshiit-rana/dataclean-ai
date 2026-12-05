@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
 import { LandingPage } from "./LandingPage";
+
+// jsdom has no WebGL; the scene's own fallback is covered by its test.
+vi.mock("@/components/landing/HeroScene", () => ({ default: () => null }));
 
 function renderLanding() {
   return render(
