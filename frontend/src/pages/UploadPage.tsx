@@ -4,6 +4,7 @@ import { FileDropzone } from "@/components/upload/FileDropzone";
 import { GoalForm } from "@/components/upload/GoalForm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { KeptProjects } from "@/components/project/KeptProjects";
+import { useAccountsMode } from "@/lib/auth";
 import { ApiError, submitGoalContext, uploadCsv } from "@/api/client";
 import type { GoalContext, UploadResponse } from "@/api/types";
 
@@ -11,6 +12,7 @@ import type { GoalContext, UploadResponse } from "@/api/types";
  * starts profiling. */
 export function UploadPage() {
   const navigate = useNavigate();
+  const accountsMode = useAccountsMode();
   const [file, setFile] = useState<File | null>(null);
   const [upload, setUpload] = useState<UploadResponse | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -27,7 +29,7 @@ export function UploadPage() {
     try {
       setUpload(await uploadCsv(selected));
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "That file couldn't be read.");
+      setError(err instanceof ApiError ? err.detail : "Couldn't reach the server, so the file wasn't uploaded. Check that the backend is running and try again.");
       setFile(null);
     } finally {
       setUploading(false);
@@ -92,7 +94,8 @@ export function UploadPage() {
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-      <KeptProjects />
+      {/* With accounts the project list is the server's, on /projects (#155); without, it is this browser's keys. */}
+      {!accountsMode && <KeptProjects />}
     </div>
   );
 }

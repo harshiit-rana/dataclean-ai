@@ -2,7 +2,7 @@
 // and POST /api/profile/{session_id} is what starts the graph (PRD §10.1/§10.2).
 
 import { fetchEventSource } from "@microsoft/fetch-event-source";
-import { API_BASE_URL } from "./client";
+import { API_BASE_URL, CSRF_HEADERS } from "./client";
 import { sessionHeaders } from "@/lib/sessionToken";
 import type { ImproveRequest, ImproveStreamEvent, ProfileStreamEvent } from "./types";
 
@@ -87,7 +87,9 @@ export function streamPost<T>(
 
   fetchEventSource(url, {
     method,
-    headers: { "Content-Type": "application/json", ...sessionHeaders(sessionId) },
+    headers: { "Content-Type": "application/json", ...CSRF_HEADERS, ...sessionHeaders(sessionId) },
+    // The sign-in cookie, as on every other request (#155).
+    credentials: "include",
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: controller.signal,
     // fetch-event-source's default is to abort the request when the tab is hidden and send

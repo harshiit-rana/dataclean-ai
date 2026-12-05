@@ -5,6 +5,8 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Logo } from "@/components/layout/Logo";
 import { START_PATH } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { useOptionalAuth } from "@/lib/auth";
+import { UserMenu } from "@/components/layout/UserMenu";
 
 const LANDING_LINKS = [
   { href: "#how", label: "How it works" },
@@ -16,6 +18,10 @@ const LANDING_LINKS = [
 export function SiteHeader() {
   const { pathname } = useLocation();
   const onLanding = pathname === "/";
+  const auth = useOptionalAuth();
+  const accounts = Boolean(auth?.config?.accounts_required);
+  const signedIn = auth?.status === "signed-in";
+  const projectsHref = accounts ? "/projects" : `${START_PATH}#projects`;
 
   return (
     <div className="border-b border-border/70 bg-background/75 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
@@ -40,13 +46,18 @@ export function SiteHeader() {
             </ul>
           ) : (
             <Link
-              to={`${START_PATH}#projects`}
+              to={projectsHref}
               className="hidden rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline-block"
             >
               Projects
             </Link>
           )}
           <ThemeToggle />
+          {accounts && !signedIn && auth?.status === "signed-out" && (
+            <Link to="/login" className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Sign in
+            </Link>
+          )}
           <Link
             to={START_PATH}
             className={cn(buttonClasses("default", "sm"), "ml-1 rounded-full px-4")}
@@ -54,6 +65,7 @@ export function SiteHeader() {
             {onLanding ? "Open the app" : "New session"}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </Link>
+          {accounts && signedIn && auth?.user && <UserMenu user={auth.user} onSignOut={auth.signOut} />}
         </nav>
       </div>
     </div>

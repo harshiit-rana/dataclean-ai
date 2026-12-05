@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { START_PATH } from "@/lib/routes";
+import { useAccountsMode } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,6 +63,8 @@ export function ProjectBar() {
   const [shownKey, setShownKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // With accounts the project is reached by signing in; there is no key to show, save or replace (#155).
+  const accountsMode = useAccountsMode();
 
   useEffect(() => {
     if (!sessionId) return;
@@ -84,7 +87,7 @@ export function ProjectBar() {
       const token = kept.token ?? getSessionToken(sessionId);
       if (token) rememberKeptProject({ id: sessionId, name: kept.name ?? name, keptAt: kept.kept_at }, token);
       // A newly kept project shows its key once. A rename does not.
-      if (!project.kept && token) setShownKey(token);
+      if (!project.kept && token && !accountsMode) setShownKey(token);
       setProject(kept);
       setMode("idle");
     } catch (err) {
@@ -137,9 +140,11 @@ export function ProjectBar() {
             <Button size="sm" variant="outline" disabled={busy} onClick={() => { setName(project.name ?? ""); setMode("naming"); }}>
               Rename
             </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={rotate}>
-              New key
-            </Button>
+            {!accountsMode && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={rotate}>
+                New key
+              </Button>
+            )}
           </>
         ) : (
           <>

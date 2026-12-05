@@ -43,7 +43,20 @@ export class ApiError extends Error {
   }
 }
 
-async function handleResponse<T>(response: Response): Promise<T> {
+/** Every request to the API (#155): the sign-in cookie goes with it (`credentials: "include"`, needed when the
+ * frontend and API are on different ports in development), and so does the header the server requires on every
+ * write, which a form on another site cannot set (docs/decisions/0005-accounts.md). */
+export const CSRF_HEADERS = { "X-Requested-With": "dataclean" } as const;
+
+export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: { ...CSRF_HEADERS, ...(init.headers ?? {}) },
+  });
+}
+
+export async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = (await response.json()) as ErrorResponse;
     throw new ApiError(body.error, body.detail, response.status, body.code);
@@ -58,7 +71,7 @@ async function sessionFetch(
   path: string,
   init: RequestInit = {}
 ): Promise<Response> {
-  return fetch(`${API_BASE_URL}${path}`, {
+  return apiFetch(path, {
     ...init,
     headers: { ...(init.headers ?? {}), ...sessionHeaders(sessionId) },
   });
@@ -100,7 +113,7 @@ export async function uploadCsv(file: File): Promise<UploadResponse> {
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(`${API_BASE_URL}/api/upload`, {
+  const response = await apiFetch("/api/upload", {
     method: "POST",
     body: formData,
   });
