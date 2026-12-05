@@ -5,7 +5,7 @@ export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("rounded-lg border border-border bg-background shadow-sm", className)}
+      className={cn("rounded-xl border border-border bg-card shadow-soft", className)}
       {...props}
     />
   )
@@ -22,7 +22,7 @@ CardHeader.displayName = "CardHeader";
 export const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
     // h2: a card is a section of the page, whose title is the h1. An h3 here skipped a level (#101).
-    <h2 ref={ref} className={cn("text-lg font-semibold leading-none", className)} {...props} />
+    <h2 ref={ref} className={cn("text-base font-semibold leading-tight tracking-tight", className)} {...props} />
   )
 );
 CardTitle.displayName = "CardTitle";

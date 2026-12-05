@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { START_PATH } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -114,7 +115,7 @@ export function ProjectBar() {
     try {
       await deleteSession(sessionId);
       forgetSession(sessionId);
-      navigate("/");
+      navigate(START_PATH);
     } catch (err) {
       fail(err);
       setBusy(false);
@@ -125,7 +126,7 @@ export function ProjectBar() {
   const expected = project.kept ? project.name ?? "" : "delete";
 
   return (
-    <section aria-label="Project" className="mx-auto max-w-5xl px-8 pt-4 text-sm">
+    <section aria-label="Project" className="mx-auto max-w-6xl px-4 pt-3 text-sm sm:px-6">
       <div className="flex flex-wrap items-center gap-2">
         {project.kept ? (
           <>

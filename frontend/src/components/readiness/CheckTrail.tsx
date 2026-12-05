@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { START_PATH } from "@/lib/routes";
 import type { ReadinessAction, ReadinessCheck, ReadinessCheckCounts } from "@/api/types";
 
 /** Where an action leads. Each is a page the user decides on, with the choice set up for them; none
@@ -15,7 +16,7 @@ export function actionPath(action: ReadinessAction, sessionId: string): string {
     case "use_group_split":
       return `/model/${sessionId}?split=group&group=${column}`;
     case "choose_target":
-      return "/";
+      return START_PATH;
   }
 }
 

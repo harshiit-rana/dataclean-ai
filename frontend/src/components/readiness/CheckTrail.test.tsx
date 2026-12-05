@@ -42,7 +42,7 @@ describe("where an action leads", () => {
   });
 
   it("sends choosing a target back to the start", () => {
-    expect(go({ kind: "choose_target" })).toBe("/");
+    expect(go({ kind: "choose_target" })).toBe("/start");
   });
 
   it("escapes a column name that would break the address", () => {
@@ -91,7 +91,7 @@ describe("CheckTrail — the buttons", () => {
         actions: [{ kind: "choose_target", label: "Choose a column to predict", column: null }],
       }),
     ]);
-    expect(screen.getByRole("link", { name: "Choose a column to predict" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Choose a column to predict" })).toHaveAttribute("href", "/start");
   });
 
   it("shows no buttons for a check without actions, or for an older payload", () => {

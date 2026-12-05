@@ -1,5 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { START_PATH } from "@/lib/routes";
 import { buttonClasses } from "@/components/ui/button";
 import { DownloadButton } from "@/components/ui/download-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -112,7 +113,7 @@ export function CleanPage() {
           This page runs the fixes you approved on the review step. Start from there to clean
           a dataset.
         </p>
-        <Link to="/" className="text-sm text-primary underline">
+        <Link to={START_PATH} className="text-sm text-primary underline">
           Upload a CSV
         </Link>
       </div>
@@ -189,7 +190,7 @@ export function CleanPage() {
               >
                 Cleaned CSV only
               </DownloadButton>
-              <Link to="/" className={buttonClasses("ghost")}>
+              <Link to={START_PATH} className={buttonClasses("ghost")}>
                 Clean another file
               </Link>
             </div>

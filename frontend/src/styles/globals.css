@@ -5,44 +5,69 @@
 /* Design tokens, PRD §11.2/§11.3 -- kept minimal in the scaffold; expand as Pages 3/4
    get built out. */
 @layer base {
+  /* Design tokens (#150). One accent (teal), neutral greys with a faint cool cast, and a card colour a step off the
+     page in dark mode so surfaces read as layers. theme-contrast.test.ts checks every text pairing against WCAG AA
+     (#101), so a token change that loses contrast fails the suite. */
   :root {
     --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
-    --muted: 210 40% 96%;
-    /* Both darker than the scaffold's: grey helper text on the muted background and red error text on white
-       fell short of WCAG AA's 4.5:1 (theme-contrast.test.ts checks every text pairing, #101). */
-    --muted-foreground: 215 19% 41%;
-    --destructive: 0 72% 48%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214 32% 91%;
-    --radius: 0.5rem;
+    --foreground: 240 10% 6%;
+    --card: 0 0% 100%;
+    --surface: 240 5% 97%;
+    --primary: 175 77% 26%;
+    --primary-foreground: 0 0% 100%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 38%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 90%;
+    --ring: 175 77% 26%;
+    --radius: 0.75rem;
   }
 
   .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
+    --background: 240 6% 6%;
+    --foreground: 0 0% 96%;
+    --card: 240 5% 9%;
+    --surface: 240 5% 8%;
+    --primary: 172 66% 50%;
+    --primary-foreground: 240 10% 6%;
+    --muted: 240 4% 14%;
+    --muted-foreground: 240 5% 65%;
     /* Light rather than the usual dark-red: this token is only ever used as text
        (`text-destructive`) and as translucent borders and tints -- no solid fill uses it, so
        nothing needs light text on top. A dark red did neither job here: the "this model does
        not work" panel came out the same colour as an ordinary card, and its heading was
        barely legible. */
     --destructive: 0 84% 68%;
-    --destructive-foreground: 222 47% 11%;
-    --border: 217 33% 17%;
+    --destructive-foreground: 240 10% 6%;
+    --border: 240 4% 17%;
+    --ring: 172 66% 50%;
   }
 
   * {
     @apply border-border;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 

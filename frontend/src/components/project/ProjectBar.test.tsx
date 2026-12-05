@@ -29,7 +29,7 @@ function renderBar() {
     <MemoryRouter initialEntries={["/model/s1"]}>
       <Routes>
         <Route path="/:step/:sessionId" element={<main><ProjectBar /></main>} />
-        <Route path="/" element={<p>upload page</p>} />
+        <Route path="/start" element={<p>upload page</p>} />
       </Routes>
     </MemoryRouter>
   );

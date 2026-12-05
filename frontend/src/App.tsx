@@ -1,6 +1,8 @@
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { StepIndicator } from "@/components/layout/StepIndicator";
 import { UploadPage } from "@/pages/UploadPage";
 import { ReviewPage } from "@/pages/ReviewPage";
 import { CleanPage } from "@/pages/CleanPage";
@@ -19,18 +21,28 @@ export default function App() {
   return (
     <>
       {/* Landmarks, so a screen reader can jump straight to the page's content (#101). */}
-      <header>
-        <ThemeToggle />
-        {/* On every page of a session: keep it as a project, rename it, delete it (#120). */}
-        <Routes>
-          <Route path="/:step/:sessionId" element={<ProjectBar />} />
-          <Route path="*" element={null} />
-        </Routes>
+      <header className="sticky top-0 z-40">
+        <SiteHeader />
       </header>
+      {/* On every page of a session: where it is in the flow, and keep it as a project, rename it, delete it
+          (#120, #150). Outside the header so the header can stay pinned while these scroll away. */}
+      <Routes>
+        <Route
+          path="/:step/:sessionId"
+          element={
+            <>
+              <StepIndicator />
+              <ProjectBar />
+            </>
+          }
+        />
+        <Route path="*" element={null} />
+      </Routes>
       <RouteFocus />
       <main id="main">
       <Routes>
         <Route path="/" element={<UploadPage />} />
+        <Route path="/start" element={<UploadPage />} />
         <Route path="/review/:sessionId" element={<ReviewPage />} />
         <Route path="/clean/:sessionId" element={<CleanPage />} />
         <Route
@@ -52,6 +64,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </main>
+      <SiteFooter />
     </>
   );
 }

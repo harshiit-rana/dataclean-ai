@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { START_PATH } from "@/lib/routes";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { buttonClasses } from "@/components/ui/button";
@@ -85,7 +86,7 @@ export function ExportPage() {
         <Link to={`/apply/${sessionId}`} className={buttonClasses("outline")}>
           Use this on a new file
         </Link>
-        <Link to="/" className={buttonClasses("ghost")}>
+        <Link to={START_PATH} className={buttonClasses("ghost")}>
           Clean another file
         </Link>
       </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { START_PATH } from "@/lib/routes";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -461,7 +462,7 @@ export function ModelPage() {
           <p className="font-medium text-destructive">Can&apos;t build a model for this session</p>
           <p className="mt-1 text-muted-foreground">{planError}</p>
         </div>
-        <Link to="/" className="text-sm text-primary underline">
+        <Link to={START_PATH} className="text-sm text-primary underline">
           Start a new session
         </Link>
       </div>

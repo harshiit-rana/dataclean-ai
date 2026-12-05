@@ -54,7 +54,7 @@ describe("TrainingProblem", () => {
 
   it.each(["target_missing", "target_unusable"])("sends %s back to choose another column to predict", (code) => {
     show(code);
-    expect(screen.getByRole("link", { name: /choose a different column to predict/ })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /choose a different column to predict/ })).toHaveAttribute("href", "/start");
   });
 
   it("offers to change the split when the split cannot be made", () => {

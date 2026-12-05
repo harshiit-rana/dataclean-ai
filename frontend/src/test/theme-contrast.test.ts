@@ -37,6 +37,11 @@ function contrast(a: string, b: string): number {
 // (text token, background token): every pairing the app uses for text.
 const PAIRS: [string, string][] = [
   ["foreground", "background"],
+  ["foreground", "card"],
+  ["muted-foreground", "card"],
+  ["foreground", "surface"],
+  ["muted-foreground", "surface"],
+  ["primary", "card"],
   ["muted-foreground", "background"],
   ["muted-foreground", "muted"],
   ["primary", "background"],

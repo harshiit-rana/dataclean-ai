@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { START_PATH } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import type { ModelPlan } from "@/api/types";
 
@@ -104,7 +105,7 @@ export function TrainingProblem({ code, detail, plan, sessionId, onOpenSetup }: 
       )}
 
       {(known === "target_missing" || known === "target_unusable") && (
-        <Link to="/" className="mt-3 inline-block text-primary underline">
+        <Link to={START_PATH} className="mt-3 inline-block text-primary underline">
           Start again and choose a different column to predict
         </Link>
       )}
