@@ -50,7 +50,7 @@ export function KeptProjects() {
   };
 
   return (
-    <Card>
+    <Card id="projects" className="scroll-mt-24">
       <CardHeader>
         <CardTitle>Your kept projects</CardTitle>
       </CardHeader>

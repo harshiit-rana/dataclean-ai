@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { StepIndicator } from "@/components/layout/StepIndicator";
+import { LandingPage } from "@/pages/LandingPage";
 import { UploadPage } from "@/pages/UploadPage";
 import { ReviewPage } from "@/pages/ReviewPage";
 import { CleanPage } from "@/pages/CleanPage";
@@ -41,7 +42,7 @@ export default function App() {
       <RouteFocus />
       <main id="main">
       <Routes>
-        <Route path="/" element={<UploadPage />} />
+        <Route path="/" element={<LandingPage />} />
         <Route path="/start" element={<UploadPage />} />
         <Route path="/review/:sessionId" element={<ReviewPage />} />
         <Route path="/clean/:sessionId" element={<CleanPage />} />

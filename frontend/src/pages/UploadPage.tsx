@@ -52,12 +52,11 @@ export function UploadPage() {
   };
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6 p-8">
-      <div>
-        <h1 className="text-2xl font-semibold">DataClean AI</h1>
-        <p className="text-muted-foreground">
-          Upload a CSV, tell us what you're trying to do with it, and we'll flag what needs
-          cleaning -- you approve every fix before it runs.
+    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-10 sm:px-6 sm:py-14">
+      <div className="animate-fade-up">
+        <h1 className="text-3xl font-semibold tracking-tight">Start a new session</h1>
+        <p className="mt-2 text-muted-foreground">
+          Upload a CSV and say what it's for. You'll approve every fix before it runs.
         </p>
       </div>
 
