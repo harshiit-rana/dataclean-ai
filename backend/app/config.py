@@ -97,6 +97,48 @@ class Settings(BaseSettings):
 
     frontend_origin: str = "http://localhost:5173"
 
+    # --- Accounts (docs/decisions/0005-accounts.md) ---
+    # On: every session belongs to a signed-in user, and only that user can reach it; the per-session tokens above
+    # are then not used. Off: the token model of ADR 0004, kept for the existing test suite and for anyone who runs
+    # the app for themselves alone.
+    accounts_required: bool = True
+    # The SQLite file holding users, sign-ins and who owns which session. Outside UPLOAD_DIR, which the sweep owns.
+    data_dir: str = "./data"
+    # Anyone may sign up unless this is false; then accounts are made with `python -m app.manage create-user`.
+    allow_registration: bool = True
+    # Sign-ins last this long without use. Each request moves the expiry along, at most once an hour.
+    auth_session_days: int = 30
+    # The sign-in cookie is Secure (sent over HTTPS only, and to localhost) unless this is false. Blank: on except
+    # in development. Behind plain HTTP on a real host, browsers drop a Secure cookie and nobody can sign in.
+    cookie_secure: Optional[bool] = None
+    # Verification is offered by email but not needed to use the tool, unless this is true.
+    require_email_verification: bool = False
+
+    # Email (Brevo or any SMTP relay). Blank host: no email is sent; in development the link is logged instead.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    mail_from: str = ""
+    # The address users reach the app at, e.g. https://dataclean.example.com. Every link in an email is built from
+    # this and never from the request, so a forged Host header cannot point a reset link at another site.
+    public_base_url: str = "http://localhost:5173"
+
+    @field_validator("cookie_secure", mode="before")
+    @classmethod
+    def _blank_cookie_secure(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def secure_cookies(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.app_env.lower() != "development"
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_host.strip() and self.mail_from.strip())
+
     @property
     def session_tokens_required(self) -> bool:
         """Explicit setting wins; otherwise on everywhere but an explicitly development setup."""

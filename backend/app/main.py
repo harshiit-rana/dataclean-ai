@@ -8,9 +8,10 @@ import os
 import socket
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import auth, routes_auth, routes_email
 from app.api import (
     health,
     routes_apply,
@@ -88,7 +89,7 @@ async def _sweep_expired_sessions(settings, checkpointer=None) -> None:
 def warn_if_tokens_are_off(settings) -> bool:
     """Says loudly, at every start, when session tokens are off: then knowing a session id is enough to read its
     data. Returns whether it warned."""
-    if settings.session_tokens_required:
+    if settings.accounts_required or settings.session_tokens_required:
         return False
     logger.warning(
         "SESSION TOKENS ARE OFF (APP_ENV=%s, REQUIRE_SESSION_TOKENS=%s): anyone who knows a session id can read "
@@ -153,9 +154,21 @@ def create_app() -> FastAPI:
     # Outermost, so the id is set before anything else runs and reaches every response, errors included.
     app.add_middleware(RequestIdMiddleware)
 
-    # No session yet, so nothing to check against.
+    # Cookies are sent with any request the browser makes here, so a state-changing API request must also carry the
+    # header the frontend always sends (app/api/auth.py). Only with accounts on: without them there is no cookie.
+    @app.middleware("http")
+    async def refuse_cross_site_writes(request: Request, call_next):
+        rejection = auth.csrf_rejection(request, get_settings())
+        if rejection is not None:
+            return rejection
+        return await call_next(request)
+
+    # No session yet, so nothing to check against. The upload and the account routes check the signed-in user
+    # themselves; test_route_access.py fails if an /api route is added that checks nobody.
     app.include_router(health.router)
     app.include_router(routes_upload.router)
+    app.include_router(routes_auth.router)
+    app.include_router(routes_email.router)
 
     # Everything below is scoped to one session. The access check is applied here, at the
     # router, rather than on each route: every route in these modules takes a {session_id},

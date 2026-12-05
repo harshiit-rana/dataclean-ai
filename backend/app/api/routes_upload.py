@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+from typing import Optional
+
 from fastapi import APIRouter, Depends, UploadFile
 
 from app.api import limits
 from app.config import Settings, get_settings
 from app.core.errors import FileTooLargeError, UnsupportedFileTypeError
+from app.dependencies import require_active_user
+from app.services import accounts
 from app.models.api_schemas import UploadResponse
 from app.services.encoding import read_csv_bytes
 from app.services.session_access import META_KEY, issue_token
@@ -24,6 +29,7 @@ router = APIRouter()
 async def upload_csv(
     file: UploadFile,
     settings: Settings = Depends(get_settings),
+    user: Optional[accounts.User] = Depends(require_active_user),
 ) -> UploadResponse:
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise UnsupportedFileTypeError()
@@ -36,6 +42,9 @@ async def upload_csv(
 
     session_id = new_session_id()
     save_uploaded_csv(settings.upload_dir, session_id, raw_bytes)
+    # The owner is recorded before the id is returned, so there is no moment when the session exists unowned (#154).
+    if user is not None:
+        await asyncio.to_thread(accounts.record_owner, settings.data_dir, session_id, user.id)
 
     # Issued unconditionally, enforced only when configured. Handing it out either way means
     # turning enforcement on is a config change rather than a migration.

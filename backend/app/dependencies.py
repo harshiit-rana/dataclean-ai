@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Optional
 
 import redis.asyncio as redis_asyncio
 from fastapi import Depends, Header, Request
 from langchain_core.language_models.chat_models import BaseChatModel
 
+from app.api.auth import NotSignedInError, optional_user
 from app.config import Settings, get_settings
+from app.core.errors import AppError
+from app.services import accounts
 from app.core.errors import SessionAccessDeniedError, SessionNotFoundError
 from app.services.llm_client import get_llm_client as _get_llm_client
 from app.services.session_access import META_KEY, token_matches
@@ -50,8 +54,9 @@ def get_graph_if_any(request: Request):
     return getattr(request.app.state, "graph", None)
 
 
-def verify_session_access(
+async def verify_session_access(
     session_id: str,
+    request: Request,
     x_session_token: Annotated[str | None, Header()] = None,
     settings: Settings = Depends(get_settings),
 ) -> str:
@@ -76,6 +81,19 @@ def verify_session_access(
     meta = read_session_meta(settings.upload_dir, session_id)
     if meta is None:
         raise SessionNotFoundError(session_id)
+
+    # With accounts (docs/decisions/0005-accounts.md) the only question is whether the signed-in user owns the
+    # session; tokens are not used. A session owned by someone else, or by nobody (made before accounts), is "not
+    # found": saying "forbidden" would confirm to a stranger that the id exists. Checked before the session is
+    # touched, so a stranger's request cannot keep someone else's files alive.
+    if settings.accounts_required:
+        user = await active_user(await optional_user(request, settings), settings)
+        owner = await asyncio.to_thread(accounts.owner_of, settings.data_dir, session_id)
+        if owner != user.id:
+            raise SessionNotFoundError(session_id)
+        touch_session(session_dir(settings.upload_dir, session_id))
+        return session_id
+
     touch_session(session_dir(settings.upload_dir, session_id))
 
     # A kept project always needs its token, whatever APP_ENV says (#120): it lives until deleted, so the
@@ -90,3 +108,30 @@ def verify_session_access(
     if not token_matches(x_session_token, expected):
         raise SessionAccessDeniedError()
     return session_id
+
+
+class EmailNotVerifiedError(AppError):
+    status_code = 403
+
+    def __init__(self):
+        super().__init__(
+            "Email not confirmed",
+            "Confirm your email address first: open the link we sent you, or send a new one from your account.",
+            code="email_unverified",
+        )
+
+
+async def active_user(user: Optional[accounts.User], settings: Settings) -> accounts.User:
+    """The signed-in user, allowed to work: signed in, and with a confirmed email if the server requires one."""
+    if user is None:
+        raise NotSignedInError()
+    if settings.require_email_verification and not user.email_verified:
+        raise EmailNotVerifiedError()
+    return user
+
+
+async def require_active_user(request: Request, settings: Settings = Depends(get_settings)) -> Optional[accounts.User]:
+    """For routes that start something new (the upload): the active user with accounts on, None without."""
+    if not settings.accounts_required:
+        return None
+    return await active_user(await optional_user(request, settings), settings)

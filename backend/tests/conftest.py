@@ -33,6 +33,11 @@ def _test_env(monkeypatch, tmp_path):
     # Development, said explicitly: the app requires session tokens unless it is told otherwise, and most tests
     # exercise the routes without them. The token tests set their own mode.
     monkeypatch.setenv("APP_ENV", "development")
+    # Accounts off, said explicitly: the suite was written against the token model of ADR 0004 and keeps covering
+    # it. The accounts mode every real setup runs (ADR 0005) is covered by tests/unit/test_accounts*.py and
+    # tests/integration/test_accounts_end_to_end.py, which turn it on.
+    monkeypatch.setenv("ACCOUNTS_REQUIRED", "false")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "account-data"))
 
     from app.config import get_settings
 

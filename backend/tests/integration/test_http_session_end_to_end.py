@@ -105,8 +105,10 @@ class FakeProseClient:
         )
 
 
-@pytest.fixture
-def journey(monkeypatch):
+@pytest.fixture(params=["tokens", "accounts"])
+def journey(monkeypatch, request):
+    """The same journey in both access modes: the token model of ADR 0004, and accounts (ADR 0005, #154), which is
+    how every real setup runs -- signed in, every request carrying the cookie and the CSRF header."""
     for target, fake in (
         ("app.graph.nodes.profiling_agent.get_llm_client", FakeProfilingClient()),
         ("app.graph.nodes.explanation_agent.get_llm_client", FakeCardWriter()),
@@ -118,7 +120,18 @@ def journey(monkeypatch):
     had = hasattr(app.state, "graph")
     previous = getattr(app.state, "graph", None)
     app.state.graph = build_graph(MemorySaver())
-    yield TestClient(app)
+    if request.param == "accounts":
+        from app.config import get_settings
+
+        monkeypatch.setenv("ACCOUNTS_REQUIRED", "true")
+        get_settings.cache_clear()
+        client = TestClient(app, headers={"X-Requested-With": "dataclean"})
+        signed_up = client.post("/api/auth/register", json={"email": "e2e@example.test", "password": "journey password"})
+        assert signed_up.status_code == 201, signed_up.text
+        yield client
+        get_settings.cache_clear()
+    else:
+        yield TestClient(app)
     if had:
         app.state.graph = previous
     else:
