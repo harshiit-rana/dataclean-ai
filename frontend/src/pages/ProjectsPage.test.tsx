@@ -38,7 +38,7 @@ describe("ProjectsPage", () => {
   });
 
   it("checks a claimed id is a project id before sending it", async () => {
-    const fetchMock = vi.fn(async () => json({ projects: [] }));
+    const fetchMock = vi.fn(async (_url: string) => json({ projects: [] }));
     vi.stubGlobal("fetch", fetchMock);
     render(<MemoryRouter><main><ProjectsPage /></main></MemoryRouter>);
     await screen.findByText("No projects yet");
