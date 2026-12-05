@@ -1273,6 +1273,12 @@ judged stable, and the model scored 0.785 AUC on the later rows against 0.749 wh
   they start. On an empty Redis they could do it at the same moment, and the slower one was told the index already
   existed and failed startup (seen once in CI). That one error now makes setup run again, up to three times; any
   other setup error still stops startup.
+- **A production setup (#142).** `docker-compose.prod.yml` builds the frontend once and serves it with nginx, which
+  also passes `/api` and `/health` to the backend (one origin, no CORS). Tokens are required, nothing reloads or is
+  bind-mounted, the services restart on failure, and only nginx's port is published. The backend reads the client
+  address from nginx, so the per-client rate limit does not count everyone as one client. CI's `compose-prod` job
+  checks a deep link, an upload over 1 MB, a request refused without a token, and training through the worker.
+  TLS is not included: the README says to put an HTTPS proxy in front.
 - **Retention.** Files deleted 24 hours after last use, swept hourly in-process. "Use" now includes reading (#118):
   a session's Redis checkpoint has its expiry refreshed on every read, while its files aged only by writes, so a
   session that was only viewed could keep its checkpoint and lose its files, and then half the routes worked and

@@ -46,6 +46,10 @@ are both running locally, you're ready to make changes.
   alone: each gets its own upload folder from `tests/conftest.py`. On Windows with little memory, use `-n 4`
   rather than `auto`: each worker loads scikit-learn and pandas.
 - Frontend: `cd frontend && npm test && npm run build` should both pass.
+- There are two compose files: `docker-compose.yml` (development: dev server, reload, tokens off) and
+  `docker-compose.prod.yml` (production: built frontend behind nginx, tokens on). A change to how a service starts,
+  a new environment variable, a new route prefix or a raised upload limit goes in both, and in `frontend/nginx.conf`
+  when the browser reaches it. CI starts both (`compose` and `compose-prod`) and drives each with real requests.
 - Keep stub signatures intact if you're not implementing them yet -- other code and tests
   are written against those signatures.
 - `backend/tests/integration/test_http_session_end_to_end.py` runs a whole session over HTTP --

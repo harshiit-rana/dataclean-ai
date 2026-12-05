@@ -128,3 +128,62 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down --volumes
+
+  # The production setup (#142): built frontend behind nginx, tokens required, no reload. Everything goes through
+  # nginx's port, as a user's browser would.
+  compose-prod:
+    runs-on: ubuntu-24.04
+    env:
+      COMPOSE_FILE: docker-compose.prod.yml
+      WEB: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: |
+          cp .env.example .env
+          sed -i 's/^ANTHROPIC_API_KEY=.*/ANTHROPIC_API_KEY=test-key-not-real/' .env
+
+      - name: Build and start
+        run: docker compose up --build --detach --wait --wait-timeout 300
+
+      - name: Pages, health and a large upload through nginx
+        run: |
+          set -e
+          curl --fail --silent "$WEB/health/ready"
+          # A deep link must return the app, not a 404: React Router handles it in the browser.
+          curl --fail --silent "$WEB/model/some-session" | grep -q '<div id="root">'
+          # Over nginx's 1 MB default, so the raised limit is what lets it through.
+          python3 -c "
+          import random
+          random.seed(0)
+          with open('big.csv', 'w') as f:
+              f.write('id,age,income,city,churned\n')
+              for i in range(100000):
+                  f.write(f'{i},{random.randint(18,90)},{random.randint(1000,99999)},city{random.randint(1,40)},{random.randint(0,1)}\n')
+          "
+          test "$(stat -c %s big.csv)" -gt 1500000
+          curl --fail --silent --show-error -F "file=@big.csv" "$WEB/api/upload" | grep -q '"session_token"'
+
+      - name: Tokens are required, training goes through the worker
+        run: |
+          set -e
+          upload=$(curl --fail --silent --show-error -F "file=@samples/subscription_churn.csv" "$WEB/api/upload")
+          sid=$(echo "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_id"])')
+          tok=$(echo "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_token"])')
+          goal='{"use_case":"ml_training","expected_output":"churn model","target_column":"churned"}'
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Content-Type: application/json' -d "$goal" "$WEB/api/goal/$sid")
+          echo "without a token: $code"
+          test "$code" -ge 400 && test "$code" -lt 500
+          curl --fail --silent --show-error -H "X-Session-Token: $tok" -H 'Content-Type: application/json' -d "$goal" "$WEB/api/goal/$sid"
+          curl --fail --silent --show-error -H "X-Session-Token: $tok" -H 'Content-Type: application/json' --max-time 600             -d '{"model_names":["logistic_regression"],"include_deep_diagnostics":false,"excluded_columns":["customer_id","first_name","last_name","email"]}'             "$WEB/api/model/$sid/train" > train.json
+          python3 -c 'import json; r=json.load(open("train.json")); assert r["best_model"]=="logistic_regression", r'
+          docker compose logs worker | grep -q "Running job"
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes

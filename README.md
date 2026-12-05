@@ -187,6 +187,26 @@ surfaces rather than assumed.
 
 ## Hosting it for other people
 
+`docker-compose.yml` is for development: it runs the Vite dev server, reloads code on change and turns session tokens
+off. To run the app for other people, use the production setup instead:
+
+```bash
+cp .env.example .env        # set the LLM provider and key; APP_ENV in .env is overridden to production
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+Open http://<host>:8080 (set `WEB_PORT` to change it). The frontend is built once and served by nginx, which also
+passes `/api` and `/health` to the backend, so the browser talks to one address and needs no CORS setup. Session tokens
+are required, the backend and worker restart on failure, nothing is bind-mounted, and only nginx's port is published
+(Redis and the API are reachable only inside the compose network). Uploads up to `MAX_FILE_SIZE_MB` (50 MB) pass
+through nginx; to raise that limit, raise `client_max_body_size` in `frontend/nginx.conf` too.
+
+**TLS is not included.** Session tokens travel in a header, so before the app faces the internet put an HTTPS reverse
+proxy (Caddy, Traefik, a cloud load balancer) in front of port 8080. Have that proxy pass the client's address in
+`X-Forwarded-For` only if you also make nginx trust it (`set_real_ip_from`); otherwise every client is counted under
+the proxy's address by `RATE_LIMIT_PER_MINUTE`. There are no user accounts: each session or kept project is reached
+with its own token (see "Session access" below).
+
 The defaults suit one person on their own machine. On a shared or public instance, also: leave `APP_ENV` unset (so
 session tokens are required), put `UPLOAD_DIR` and the Redis volume on encrypted storage (see "Where your data lives"
 above), and turn on the limits that are off by default -- `RATE_LIMIT_PER_MINUTE` (work one client may start per

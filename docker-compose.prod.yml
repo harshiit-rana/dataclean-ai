@@ -1,0 +1,75 @@
+# Production setup (#142): `docker compose -f docker-compose.prod.yml up --build -d`, then open http://<host>:8080.
+# Differences from docker-compose.yml (development): the frontend is built and served by nginx, which also passes the
+# API through; no code is bind-mounted and nothing reloads; session tokens are required (APP_ENV=production); only
+# nginx's port is published. TLS is not included: put an HTTPS reverse proxy in front before exposing it.
+services:
+  redis:
+    image: redis:8-alpine
+    # appendonly: sessions and kept projects are checkpoints in Redis and must survive an unclean stop.
+    command: ["redis-server", "--appendonly", "yes"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis_data:/data
+
+  backend:
+    build: ./backend
+    # --proxy-headers: the client address comes from nginx's X-Forwarded-For, so per-client limits see real clients.
+    # Trusting any sender is safe only because port 8000 is not published: nginx is the one thing that reaches it.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    env_file: .env
+    environment:
+      REDIS_HOST: redis
+      APP_ENV: production
+      JOB_RUNNER: worker
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    volumes:
+      - backend_uploads:/app/uploads
+
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    env_file: .env
+    environment:
+      REDIS_HOST: redis
+      APP_ENV: production
+      JOB_RUNNER: worker
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - backend_uploads:/app/uploads
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  backend_uploads:
+  redis_data:
