@@ -42,6 +42,8 @@ services:
     volumes:
       - ./backend/app:/app/app
       - backend_uploads:/app/uploads
+      # The accounts database (#155): who exists and who owns which session. Only the API reads it.
+      - account_data:/app/data
 
   # Runs the training, searches and applications the API queues (#103, docs/decisions/0004). Same image and the same
   # uploads volume as the backend: jobs are folders in it, claimed by exclusive create, so more workers can be added
@@ -82,4 +84,5 @@ services:
 
 volumes:
   backend_uploads:
+  account_data:
   redis_data:

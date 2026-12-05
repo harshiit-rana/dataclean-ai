@@ -26,6 +26,8 @@ services:
       REDIS_HOST: redis
       APP_ENV: production
       JOB_RUNNER: worker
+      # Links in emails point here. Set it in .env to the address people really use (https://...).
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
     restart: unless-stopped
     depends_on:
       redis:
@@ -38,6 +40,8 @@ services:
       start_period: 10s
     volumes:
       - backend_uploads:/app/uploads
+      # The accounts database (#155): who exists and who owns which session. Back this volume up.
+      - account_data:/app/data
 
   worker:
     build: ./backend
@@ -72,4 +76,5 @@ services:
 
 volumes:
   backend_uploads:
+  account_data:
   redis_data:

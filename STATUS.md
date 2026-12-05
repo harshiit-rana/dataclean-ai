@@ -1218,6 +1218,23 @@ judged stable, and the model scored 0.785 AUC on the later rows against 0.749 wh
 
 ### Cross-cutting
 
+- **Accounts (#154, #155, #156; ADR 0005).** Email and password sign-in, required by default
+  (`ACCOUNTS_REQUIRED`). Users, sign-ins, email tokens and session ownership live in one SQLite
+  file (`DATA_DIR/accounts.db`). Passwords hashed with scrypt; the sign-in is an `HttpOnly`,
+  `SameSite=Lax` cookie (`Secure` outside development) whose value is stored only hashed; every
+  state-changing API request also needs `X-Requested-With`. Ten failed sign-ins per email and per
+  address in 15 minutes, then refusals. The access check on every session router asks one thing:
+  does the signed-in user own this session? Anyone else gets 404. `test_route_access.py` calls
+  every API route signed out and as a stranger. Email (verification, password reset) over any
+  SMTP relay, links built from `PUBLIC_BASE_URL`; without SMTP nothing is sent and, in
+  development only, the link is logged. Frontend: sign-in, sign-up, forgot/reset password,
+  email confirmation, account settings, a server-side projects page, a guard on every tool page
+  that returns you where you were (only to paths on this site), and a header menu. Admin
+  commands: `python -m app.manage create-user | reset-password | list-users`. A project kept
+  before accounts can be claimed once with its old key. The rest of the test suite runs with
+  accounts off so the token model stays covered; the HTTP end-to-end journey runs in both modes.
+  Not built: sharing a project between accounts, roles, single sign-on, two-factor sign-in.
+
 - **Dataset versions.** The session's data is rewritten in place — by the cleaning run, by undo,
   by a chat instruction — so nothing stable existed to attach a model, a test-set look or an
   export to. Each state now has a numbered version in the session's meta sidecar, with the full
@@ -1483,7 +1500,7 @@ durable storage. No dependency is added without a clear reason.
 **Platform architecture (decided 16 October 2026, #102).** Option (b), in
 [`docs/decisions/0004-platform-architecture.md`](docs/decisions/0004-platform-architecture.md): a project is a session
 its owner chose to keep, kept until explicitly deleted, protected by its token (32 random bytes, only the hash stored,
-always enforced on a kept project) and with no user accounts. Storage stays one configurable folder (`UPLOAD_DIR`),
+always enforced on a kept project) and, at the time, with no user accounts (added later: ADR 0005). Storage stays one configurable folder (`UPLOAD_DIR`),
 unencrypted at rest, which the record states plainly. Long work becomes jobs recorded on disk, run inline or by a
 separate worker container, so a search survives an API restart and an interrupted one resumes from its last round.
 The work is #120 (projects), #103 (jobs), #104 (resume) and #105 (the sweep), then the threat review (#114).

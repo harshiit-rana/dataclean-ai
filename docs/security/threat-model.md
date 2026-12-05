@@ -10,7 +10,9 @@ sweep #105). Companion documents: [`local-storage.md`](local-storage.md) (what i
 - **The integrity of what the app tells people:** a verdict, a score or a suggested fix that a crafted file could
   bend is worse than an error, because it is believed.
 - **The machine running it:** disk, CPU, and anything a code-execution bug would reach.
-- **The provider API key** in the server's environment.
+- **The provider API key** in the server's environment, and the SMTP credentials beside it (#154).
+- **Accounts** (#154): emails, password hashes and sign-in token hashes in `DATA_DIR/accounts.db`, and the
+  reset links that travel by email.
 
 ## Who might attack, and from where
 
@@ -111,6 +113,20 @@ Ids are server-made UUIDs, tokens 32 random bytes from `secrets`, only SHA-256 h
 time, never put in a URL (downloads go through `fetch` with the header). Development mode leaves ordinary sessions
 open, logged as a warning at every start; a kept project needs its token whatever the mode (#120), and a token can
 be rotated. A project id typed into the page is checked as a UUID before it is stored or navigated to.
+
+### 6a. Accounts and sign-in -- mitigated (#154, ADR 0005)
+
+Passwords hashed with scrypt and a salt each; sign-in tokens 32 random bytes in an `HttpOnly`, `SameSite=Lax`,
+`Secure` (outside development) cookie, stored hashed, ended on sign-out, all others ended on a password change and
+all on a reset. Writes need an `X-Requested-With` header a cross-site form cannot send. Ten failed sign-ins per email
+and per address in 15 minutes, then refusals; a wrong email and a wrong password answer alike, and "forgot password"
+answers alike whether or not the account exists. Sessions are reached only by their owner: anyone else gets 404, and
+`test_route_access.py` calls every route signed out and as a stranger to prove it. Email links are single-use,
+hashed, expiring, and built from `PUBLIC_BASE_URL`, never the request's Host header.
+
+Accepted: registration is open by default (anyone could sign up and spend the provider's credits; the owner sets
+`ALLOW_REGISTRATION=false`); the guessing limit counts per API process; there is no second factor; whoever holds the
+mailbox can reset the password.
 
 ### 7. Exported files -- mitigated
 

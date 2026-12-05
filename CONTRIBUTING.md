@@ -697,8 +697,14 @@ are both running locally, you're ready to make changes.
 - **Session routes are guarded at the router, not per-route.** `verify_session_access` is
   applied in `main.py` where the routers are included, so a new session-scoped route cannot
   ship without the check by forgetting a decorator. If you add a router, add it to that list.
-  On the client side the mirror of this is `sessionFetch` in `api/client.ts` — nothing scoped
-  to a session should call `fetch` directly, and downloads go through `DownloadButton` because
+  With accounts (#154) the same check asks whether the signed-in user owns the session (404 if
+  not). Every other `/api` route must depend on `current_user` or `require_active_user`, or be
+  on the short `PUBLIC` list in `tests/unit/test_route_access.py`, which calls every route signed
+  out and as a stranger and fails if any answers with data. Adding to that list is a decision:
+  write why next to it. Anything a user owns is deleted with the account (`DELETE
+  /api/auth/account` calls `erase_session` for each session).
+  On the client side the mirror of this is `apiFetch`/`sessionFetch` in `api/client.ts`, which
+  send the sign-in cookie and the `X-Requested-With` header — nothing should call `fetch` directly, and downloads go through `DownloadButton` because
   an `<a download>` can't set a header and the token must never go in the URL.
 - **The app is allowed to say no.** Data that can't support a model, and a model that learned
   nothing, both get said plainly. A tool that always produces a confident answer is less

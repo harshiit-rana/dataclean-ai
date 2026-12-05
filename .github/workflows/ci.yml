@@ -95,9 +95,14 @@ jobs:
       - name: Build and start
         run: docker compose up --build --detach --wait --wait-timeout 300
 
-      - name: Upload a sample
+      # Accounts are on (ADR 0005, #156): sign up once, then every request carries the cookie and the CSRF header.
+      - name: Sign up, upload a sample
         run: |
-          response=$(curl --fail --silent --show-error -F "file=@samples/customers.csv" http://localhost:8000/api/upload)
+          set -e
+          api="curl --fail --silent --show-error -b jar -c jar -H X-Requested-With:ci"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H X-Requested-With:ci -F "file=@samples/customers.csv" http://localhost:8000/api/upload)" = 401
+          $api -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"ci password 123"}' http://localhost:8000/api/auth/register | grep -q '"email"'
+          response=$($api -F "file=@samples/customers.csv" http://localhost:8000/api/upload)
           echo "$response" | grep -q '"session_id"'
           curl --fail --silent http://localhost:8000/health/ready
           curl --fail --silent --output /dev/null http://localhost:5173
@@ -107,19 +112,21 @@ jobs:
       - name: Train through the worker, keep and delete a project
         run: |
           set -e
-          upload=$(curl --fail --silent --show-error -F "file=@samples/subscription_churn.csv" http://localhost:8000/api/upload)
+          api="curl --fail --silent --show-error -b jar -c jar -H X-Requested-With:ci"
+          upload=$($api -F "file=@samples/subscription_churn.csv" http://localhost:8000/api/upload)
           sid=$(echo "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_id"])')
-          tok=$(echo "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_token"])')
-          auth="X-Session-Token: $tok"
-          curl --fail --silent --show-error -H "$auth" -H 'Content-Type: application/json'             -d '{"use_case":"ml_training","expected_output":"churn model","target_column":"churned"}'             "http://localhost:8000/api/goal/$sid"
-          curl --fail --silent --show-error -H "$auth" -H 'Content-Type: application/json' --max-time 600             -d '{"model_names":["logistic_regression"],"include_deep_diagnostics":false,"excluded_columns":["customer_id","first_name","last_name","email"]}'             "http://localhost:8000/api/model/$sid/train" > train.json
+          $api -H 'Content-Type: application/json'             -d '{"use_case":"ml_training","expected_output":"churn model","target_column":"churned"}'             "http://localhost:8000/api/goal/$sid"
+          $api -H 'Content-Type: application/json' --max-time 600             -d '{"model_names":["logistic_regression"],"include_deep_diagnostics":false,"excluded_columns":["customer_id","first_name","last_name","email"]}'             "http://localhost:8000/api/model/$sid/train" > train.json
           python3 -c 'import json; r=json.load(open("train.json")); assert r["best_model"]=="logistic_regression", r'
           docker compose logs worker | grep -q "Running job"
-          curl --fail --silent --show-error -H "$auth" -H 'Content-Type: application/json' -d '{"name":"CI project"}'             "http://localhost:8000/api/session/$sid/keep" | grep -q '"kept":true'
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:8000/api/session/$sid/project")" = 403
-          curl --fail --silent --show-error -H "$auth" -X DELETE "http://localhost:8000/api/session/$sid" > deleted.json
+          $api -H 'Content-Type: application/json' -d '{"name":"CI project"}'             "http://localhost:8000/api/session/$sid/keep" | grep -q '"kept":true'
+          # Signed out, and as another account: "not found", never the project.
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:8000/api/session/$sid/project")" = 401
+          curl --fail --silent --show-error -b jar2 -c jar2 -H X-Requested-With:ci -H 'Content-Type: application/json' -d '{"email":"eve@example.test","password":"eve password 123"}' http://localhost:8000/api/auth/register > /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -b jar2 "http://localhost:8000/api/session/$sid/project")" = 404
+          $api -X DELETE "http://localhost:8000/api/session/$sid" > deleted.json
           python3 -c 'import json; r=json.load(open("deleted.json")); assert r["checkpoint_deleted"] is True and r["files_removed"] > 0, r'
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H "$auth" "http://localhost:8000/api/session/$sid/project")" = 404
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -b jar "http://localhost:8000/api/session/$sid/project")" = 404
 
       - name: Logs on failure
         if: failure()
@@ -129,7 +136,7 @@ jobs:
         if: always()
         run: docker compose down --volumes
 
-  # The production setup (#142): built frontend behind nginx, tokens required, no reload. Everything goes through
+  # The production setup (#142): built frontend behind nginx, accounts on (#156), no reload. Everything goes through
   # nginx's port, as a user's browser would.
   compose-prod:
     runs-on: ubuntu-24.04
@@ -163,20 +170,28 @@ jobs:
                   f.write(f'{i},{random.randint(18,90)},{random.randint(1000,99999)},city{random.randint(1,40)},{random.randint(0,1)}\n')
           "
           test "$(stat -c %s big.csv)" -gt 1500000
-          curl --fail --silent --show-error -F "file=@big.csv" "$WEB/api/upload" | grep -q '"session_token"'
+          # Accounts are on (ADR 0005, #156). The cookie is Secure outside development; curl, like browsers, sends it
+          # to http://localhost, the one plain-HTTP address where that is allowed.
+          api="curl --fail --silent --show-error -b jar -c jar -H X-Requested-With:ci"
+          $api -H 'Content-Type: application/json' -d '{"email":"ci@example.test","password":"ci password 123"}' "$WEB/api/auth/register" > /dev/null
+          grep -q dataclean_auth jar
+          $api -F "file=@big.csv" "$WEB/api/upload" | grep -q '"session_id"'
 
-      - name: Tokens are required, training goes through the worker
+      - name: A sign-in is required, training goes through the worker
         run: |
           set -e
-          upload=$(curl --fail --silent --show-error -F "file=@samples/subscription_churn.csv" "$WEB/api/upload")
+          api="curl --fail --silent --show-error -b jar -c jar -H X-Requested-With:ci"
+          upload=$($api -F "file=@samples/subscription_churn.csv" "$WEB/api/upload")
           sid=$(echo "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_id"])')
-          tok=$(echo "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_token"])')
           goal='{"use_case":"ml_training","expected_output":"churn model","target_column":"churned"}'
-          code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Content-Type: application/json' -d "$goal" "$WEB/api/goal/$sid")
-          echo "without a token: $code"
-          test "$code" -ge 400 && test "$code" -lt 500
-          curl --fail --silent --show-error -H "X-Session-Token: $tok" -H 'Content-Type: application/json' -d "$goal" "$WEB/api/goal/$sid"
-          curl --fail --silent --show-error -H "X-Session-Token: $tok" -H 'Content-Type: application/json' --max-time 600             -d '{"model_names":["logistic_regression"],"include_deep_diagnostics":false,"excluded_columns":["customer_id","first_name","last_name","email"]}'             "$WEB/api/model/$sid/train" > train.json
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H X-Requested-With:ci -H 'Content-Type: application/json' -d "$goal" "$WEB/api/goal/$sid")
+          echo "signed out: $code"
+          test "$code" = 401
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' -b jar -H 'Content-Type: application/json' -d "$goal" "$WEB/api/goal/$sid")
+          echo "signed in, no CSRF header: $code"
+          test "$code" = 403
+          $api -H 'Content-Type: application/json' -d "$goal" "$WEB/api/goal/$sid"
+          $api -H 'Content-Type: application/json' --max-time 600             -d '{"model_names":["logistic_regression"],"include_deep_diagnostics":false,"excluded_columns":["customer_id","first_name","last_name","email"]}'             "$WEB/api/model/$sid/train" > train.json
           python3 -c 'import json; r=json.load(open("train.json")); assert r["best_model"]=="logistic_regression", r'
           docker compose logs worker | grep -q "Running job"
 

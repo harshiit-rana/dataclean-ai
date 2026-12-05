@@ -3,6 +3,23 @@
 Versions follow [semantic versioning](https://semver.org). The version is set in `backend/app/__init__.py`
 (`__version__`, also returned by `GET /health`) and `frontend/package.json`; keep them in step.
 
+## Unreleased
+
+### Added
+
+- **Accounts** (#154, #155, #156; [ADR 0005](docs/decisions/0005-accounts.md)). Email and password sign-in, required
+  by default. Every session belongs to one account; anyone else gets "not found". A projects page for everything in
+  your account, account settings (name, password, delete), email confirmation and password reset by email over any
+  SMTP relay (Brevo tested by configuration only), an admin command for creating accounts and resetting passwords,
+  and a way to move a project kept before accounts into an account with its old key.
+
+### Changed
+
+- The per-session tokens of 1.0.0 are not used while accounts are on; `ACCOUNTS_REQUIRED=false` brings them back.
+  Scripts calling the API must sign in and send the cookie and an `X-Requested-With` header (README, "Session
+  access").
+- Signing in needs HTTPS or localhost: the cookie is `Secure` outside development.
+
 ## 1.0.0 (2026-12-06)
 
 The first release. Everything built so far is described in [STATUS.md](STATUS.md); this is the short version.

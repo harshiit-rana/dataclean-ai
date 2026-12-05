@@ -156,14 +156,27 @@ indefinitely, which is handy while debugging one session and a bad idea anywhere
 Redis persists to a named volume with `appendonly` enabled, so sessions survive a container
 restart or a `docker compose down`.
 
-## Projects
+## Accounts and projects
 
-Work you want to come back to can be kept as a **project**: press "Keep this project" at the top of any page and
-give it a name. A project is kept until you delete it, and from then on its key is always required, even in
-development mode. The key is shown once, when you keep the project: save it, because it is the only way back in
-from another browser and there is no recovery (there are no accounts). This browser remembers your projects and
-lists them on the upload page; "Open a project with its key" brings one back elsewhere. "New key" replaces a key
-that has been shared or exposed, and "Delete project" removes every file and the saved state for good.
+Everyone signs in with an email and a password; every session and project belongs to one account and nobody else can
+open it, not even knowing its id (they get "not found"). "Your projects" lists everything in your account, on any
+device. Work you want to come back to can be **kept**: press "Keep this project" at the top of any page and give it
+a name. A kept project stays until you delete it; others are removed a day after you last use them. Deleting your
+account deletes every project in it. Design and reasoning: [ADR 0005](docs/decisions/0005-accounts.md).
+
+- **Signing in needs HTTPS, or localhost.** The sign-in cookie is `Secure` outside development, and browsers drop it
+  over plain HTTP on any other address.
+- **Anyone who can reach the site can sign up** (and spend your LLM credits). On a public server set
+  `ALLOW_REGISTRATION=false` and create accounts yourself:
+  `docker compose exec backend python -m app.manage create-user someone@example.com` (also `reset-password`,
+  `list-users`).
+- **Email** (confirmation and password-reset links) goes through any SMTP relay; set `SMTP_*` and `MAIL_FROM` in
+  `.env` (Brevo: host `smtp-relay.brevo.com`, port 587, your Brevo SMTP login and an SMTP key, and a verified sender).
+  Links point at `PUBLIC_BASE_URL`. Without email set up, nothing is sent: in development the link is written to the
+  backend log, and otherwise only the admin command can reset a password.
+- **The accounts database** is `DATA_DIR/accounts.db` (the `account_data` volume under Docker Compose). Back it up
+  with the uploads: losing it loses every account and who owns what.
+- A project kept **before** accounts can be moved into an account once, on "Your projects", with its old id and key.
 
 ### Where your data lives, and what that means
 
@@ -188,8 +201,8 @@ surfaces rather than assumed.
 
 ## Hosting it for other people
 
-`docker-compose.yml` is for development: it runs the Vite dev server, reloads code on change and turns session tokens
-off. To run the app for other people, use the production setup instead:
+`docker-compose.yml` is for development: it runs the Vite dev server, reloads code on change, and sends sign-in
+cookies over plain HTTP. To run the app for other people, use the production setup instead:
 
 ```bash
 cp .env.example .env        # set the LLM provider and key; APP_ENV in .env is overridden to production
@@ -197,19 +210,19 @@ docker compose -f docker-compose.prod.yml up --build -d
 ```
 
 Open http://<host>:8080 (set `WEB_PORT` to change it). The frontend is built once and served by nginx, which also
-passes `/api` and `/health` to the backend, so the browser talks to one address and needs no CORS setup. Session tokens
-are required, the backend and worker restart on failure, nothing is bind-mounted, and only nginx's port is published
+passes `/api` and `/health` to the backend, so the browser talks to one address and needs no CORS setup. Accounts are
+required, the backend and worker restart on failure, nothing is bind-mounted, and only nginx's port is published
 (Redis and the API are reachable only inside the compose network). Uploads up to `MAX_FILE_SIZE_MB` (50 MB) pass
 through nginx; to raise that limit, raise `client_max_body_size` in `frontend/nginx.conf` too.
 
-**TLS is not included.** Session tokens travel in a header, so before the app faces the internet put an HTTPS reverse
+**TLS is not included.** The sign-in cookie only works over HTTPS (or on localhost), so before the app faces the internet put an HTTPS reverse
 proxy (Caddy, Traefik, a cloud load balancer) in front of port 8080. Have that proxy pass the client's address in
 `X-Forwarded-For` only if you also make nginx trust it (`set_real_ip_from`); otherwise every client is counted under
-the proxy's address by `RATE_LIMIT_PER_MINUTE`. There are no user accounts: each session or kept project is reached
-with its own token (see "Session access" below).
+the proxy's address by `RATE_LIMIT_PER_MINUTE` and the sign-in guessing limit. Signing in needs HTTPS (or localhost):
+see "Accounts and projects" above, and set `PUBLIC_BASE_URL` to the address people use.
 
 The defaults suit one person on their own machine. On a shared or public instance, also: leave `APP_ENV` unset (so
-session tokens are required), put `UPLOAD_DIR` and the Redis volume on encrypted storage (see "Where your data lives"
+cookies are `Secure` and errors hide their details), decide on `ALLOW_REGISTRATION`, put `UPLOAD_DIR` and the Redis volume on encrypted storage (see "Where your data lives"
 above), and turn on the limits that are off by default -- `RATE_LIMIT_PER_MINUTE` (work one client may start per
 minute; counted per API process, so add a proxy's rate limiting for a hard limit across several), `PROJECT_QUOTA_MB`
 (disk per project; over it new work is refused, nothing is deleted) and `MAX_UNFINISHED_JOBS_PER_SESSION`. The threat
@@ -217,28 +230,24 @@ model is in `docs/security/threat-model.md`.
 
 ## Session access
 
-Session ids are server-generated UUIDs, which makes them unguessable but not private —
-anything that learns one (a log line, a shared screenshot, a proxy, browser history sync)
-could then read that session's data. So `POST /api/upload` also issues a one-time access
-token, the server stores only its SHA-256 hash, and every request scoped to that session must
-carry the token in an `X-Session-Token` header. The web UI keeps it in `sessionStorage` and
-attaches it for you, downloads included.
+With accounts on (the default, `ACCOUNTS_REQUIRED=true`) every request to a session is checked against the signed-in
+user: the owner gets it, anyone else gets 404, a signed-out caller 401. The sign-in is an `HttpOnly` cookie whose value
+the server stores only as a hash; every state-changing API request must also carry an `X-Requested-With` header,
+which a form on another site cannot send. `backend/tests/unit/test_route_access.py` calls every API route signed out
+and as a stranger and fails if any of them answers with data; a new route has to pass it.
 
-It is deliberately **not** an account system: there are no users here and sessions are
-ephemeral. What it buys is that holding the id is no longer sufficient.
+**Scripts calling the API** sign in first and keep the cookie:
 
-Tokens are **required by default**. They are off only when development is switched on
-explicitly — `APP_ENV=development`, which the shipped `.env.example` and `docker-compose.yml`
-set so `docker compose up` and a browser is still all it takes to try the app — or when
-`REQUIRE_SESSION_TOKENS=false` is set. With nothing set, `APP_ENV` means `production`. The app
-logs a prominent warning at every start while tokens are off.
+```bash
+curl -c jar -H X-Requested-With:script -H 'Content-Type: application/json' \
+  -d '{"email":"me@example.com","password":"..."}' http://localhost:8000/api/auth/login
+curl -b jar -H X-Requested-With:script -F file=@data.csv http://localhost:8000/api/upload
+```
 
-**Deploying:** do not carry `APP_ENV=development` over to a hosted instance. Unset it (or set
-`production`) and tokens are enforced, and unexpected errors stop echoing their details to the
-browser. *Upgrading:* a self-hosted instance that relied on the old default (development when
-unset) now requires tokens; the web UI sends them already, but a script calling the API must
-send `X-Session-Token`. Sessions created before tokens were switched on have no stored hash and
-keep working, so enabling it doesn't strand work in progress.
+**Without accounts** (`ACCOUNTS_REQUIRED=false`) the app falls back to the per-session tokens of
+[ADR 0004](docs/decisions/0004-platform-architecture.md): `POST /api/upload` issues a token, the server stores only
+its SHA-256 hash, and every request for that session carries it in `X-Session-Token`. Tokens are required unless
+`APP_ENV=development` or `REQUIRE_SESSION_TOKENS=false`, and the app logs a warning at every start while they are off.
 
 **Not implemented:** the `conversational_loop` graph node is an unwired stub — conversational
 cleaning is served by `POST /api/chat` instead, since the graph has already completed by the
