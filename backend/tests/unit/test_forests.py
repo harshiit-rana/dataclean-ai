@@ -15,10 +15,20 @@ NUMBERS = np.where(X[:, 0] + rng.normal(0, 0.3, 240) > 0.75, "1", "0")
 WORDS = np.where(NUMBERS == "1", "yes", "no")
 
 
-def test_scikit_learn_itself_still_fails_on_whole_number_text_labels():
-    """The day this stops failing, forests.py can go."""
-    with pytest.raises(ValueError, match="not in class_weight"):
-        ensemble.RandomForestClassifier(n_estimators=5, class_weight="balanced").fit(X, NUMBERS)
+def test_scikit_learn_itself_fails_on_whole_number_text_labels_before_1_10():
+    """The bug forests.py works around (#126) is in scikit-learn 1.9 and fixed in 1.10, which CI installed first on
+    24 December 2026. requirements.txt still allows 1.9, so the workaround stays; once its floor is 1.10, forests.py
+    and this test can go."""
+    import sklearn
+
+    major, minor = (int(part) for part in sklearn.__version__.split(".")[:2])
+    model = ensemble.RandomForestClassifier(n_estimators=5, class_weight="balanced")
+    if (major, minor) < (1, 10):
+        with pytest.raises(ValueError, match="not in class_weight"):
+            model.fit(X, NUMBERS)
+    else:
+        model.fit(X, NUMBERS)
+        assert list(model.classes_) == ["0", "1"]
 
 
 @pytest.mark.parametrize("name", ["random_forest_classifier", "extra_trees_classifier"])
