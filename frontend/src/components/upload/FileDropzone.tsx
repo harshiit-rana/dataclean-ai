@@ -17,7 +17,11 @@ export function FileDropzone({ onFileSelected, selectedFile }: FileDropzoneProps
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: { "text/csv": [".csv"] },
+    // CSV, or an Excel workbook the server turns into CSV at upload (#163).
+    accept: {
+      "text/csv": [".csv"],
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+    },
     multiple: false,
   });
 
@@ -29,8 +33,8 @@ export function FileDropzone({ onFileSelected, selectedFile }: FileDropzoneProps
         {...getRootProps({
           role: "button",
           "aria-label": selectedFile
-            ? `${selectedFile.name} chosen. Choose a different CSV file, or drop one here`
-            : "Choose a CSV file, or drop one here",
+            ? `${selectedFile.name} chosen. Choose a different file, or drop one here`
+            : "Choose a CSV or Excel file, or drop one here",
         })}
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-border p-10 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
@@ -41,14 +45,14 @@ export function FileDropzone({ onFileSelected, selectedFile }: FileDropzoneProps
           <p className="text-sm font-medium">{selectedFile.name}</p>
         ) : (
           <>
-            <p className="text-sm font-medium">Drop a CSV file here, or click to browse</p>
+            <p className="text-sm font-medium">Drop a CSV or Excel (.xlsx) file here, or click to browse</p>
             <p className="mt-1 text-xs text-muted-foreground">CSV only, up to 50MB</p>
           </>
         )}
       </div>
       {/* Beside the button rather than inside it, so no control is nested in another; the dropzone opens it by
           reference. Hidden, but still a form control with a name (#101). */}
-      <input {...getInputProps()} aria-label="Choose a CSV file" />
+      <input {...getInputProps()} aria-label="Choose a CSV or Excel file" />
     </>
   );
 }

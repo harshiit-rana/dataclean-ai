@@ -31,6 +31,9 @@ class UploadResponse(BaseModel):
     # Returned so the goal form can offer a real target-column picker instead of asking the
     # user to type a column name and hope they spell it the same way.
     columns: list[str] = []
+    # Set when the upload was an Excel workbook, turned into CSV at upload (#163): which sheet, and how many formulas
+    # had no saved value and so read as empty.
+    converted_from: Optional[dict] = None
 
 
 class GoalContextRequest(BaseModel):

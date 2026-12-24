@@ -31,12 +31,31 @@ async def upload_csv(
     settings: Settings = Depends(get_settings),
     user: Optional[accounts.User] = Depends(require_active_user),
 ) -> UploadResponse:
-    if not file.filename or not file.filename.lower().endswith(".csv"):
+    name = (file.filename or "").lower()
+    is_workbook = name.endswith(".xlsx")
+    if not (name.endswith(".csv") or is_workbook):
         raise UnsupportedFileTypeError()
 
     raw_bytes = await file.read()
     if len(raw_bytes) > settings.max_file_size_bytes:
         raise FileTooLargeError(settings.max_file_size_mb)
+
+    converted_from = None
+    if is_workbook:
+        # The workbook becomes the CSV a CSV upload would have been, before anything else sees it (#163): the stored
+        # original.csv, the shape limits and every later step are then the same.
+        from app.services import spreadsheet_import
+
+        converted = await asyncio.to_thread(
+            spreadsheet_import.to_csv, raw_bytes, max_rows=settings.max_rows, max_columns=settings.max_columns
+        )
+        raw_bytes = converted.csv_bytes
+        converted_from = {
+            "format": "xlsx",
+            "sheet": converted.sheet,
+            "sheets": converted.sheets,
+            "formulas_without_values": converted.formulas_without_values,
+        }
 
     df = read_csv_bytes(raw_bytes)  # raises EmptyFileError / UnparseableCSVError / HeaderOnlyFileError
 
@@ -60,6 +79,7 @@ async def upload_csv(
             "row_count": row_count,
             "column_count": column_count,
             "goal_context": None,
+            "converted_from": converted_from,
             META_KEY: token_hash,  # the hash only -- the token itself is never stored
         },
     )
@@ -72,8 +92,9 @@ async def upload_csv(
     return UploadResponse(
         session_id=session_id,
         session_token=token,
-        file_name=file.filename,
+        file_name=file.filename or name,
         row_count=row_count,
         column_count=column_count,
         columns=[str(col) for col in df.columns],
+        converted_from=converted_from,
     )

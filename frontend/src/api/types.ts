@@ -34,6 +34,13 @@ export interface UploadResponse {
   row_count: number;
   column_count: number;
   columns: string[];
+  /** Set when the upload was an Excel workbook, turned into CSV at upload (#163). */
+  converted_from?: {
+    format: "xlsx";
+    sheet: string;
+    sheets: string[];
+    formulas_without_values: number;
+  } | null;
 }
 
 export interface GoalContextResponse {
@@ -907,6 +914,14 @@ export interface ModelSelection {
   standard_error?: number;
   /** The sentence saying why the simpler model was kept, or null when the rule changed nothing. */
   rule_note?: string | null;
+  /** The weighted ensemble weighed with the single models (#145), kept or not. */
+  ensemble?: {
+    model: string;
+    members: { model: string; weight: number }[];
+    score: number;
+    std: number;
+    kept: boolean;
+  } | null;
   /** The model the chosen one was weighed against: the highest scorer if the rule kept a simpler
    * model, otherwise the second-highest. Null when there was nothing to compare with. */
   runner_up?: string | null;

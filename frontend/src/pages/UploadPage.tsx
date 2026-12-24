@@ -38,7 +38,7 @@ export function UploadPage() {
 
   const handleSubmit = async (goal: GoalContext) => {
     if (!upload) {
-      setError("Choose a CSV file first.");
+      setError("Choose a CSV or Excel file first.");
       return;
     }
     setSubmitting(true);
@@ -74,6 +74,21 @@ export function UploadPage() {
           {upload && (
             <p className="mt-2 text-xs text-muted-foreground">
               {upload.row_count.toLocaleString()} rows, {upload.column_count} columns.
+              {upload.converted_from && (
+                <>
+                  {" "}Read from the sheet “{upload.converted_from.sheet}”
+                  {upload.converted_from.sheets.length > 1 &&
+                    ` (the first of ${upload.converted_from.sheets.length}; save another sheet on its own to use it)`}
+                  .
+                </>
+              )}
+            </p>
+          )}
+          {upload?.converted_from && upload.converted_from.formulas_without_values > 0 && (
+            <p role="status" className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs">
+              {upload.converted_from.formulas_without_values.toLocaleString()} formula cell
+              {upload.converted_from.formulas_without_values === 1 ? " has" : "s have"} no saved value and read as
+              empty. Open the file in Excel and save it again to keep their results.
             </p>
           )}
         </CardContent>

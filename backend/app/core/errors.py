@@ -35,7 +35,7 @@ class AppError(Exception):
 
 class UnsupportedFileTypeError(AppError):
     def __init__(self):
-        super().__init__("Unsupported file type", "Only CSV files are supported.")
+        super().__init__("Unsupported file type", "Upload a CSV file or an Excel workbook (.xlsx).")
 
 
 class FileTooLargeError(AppError):
