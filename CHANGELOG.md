@@ -24,6 +24,8 @@ Versions follow [semantic versioning](https://semver.org). The version is set in
   out-of-fold predictions, kept only when it beats every simpler model by more than one standard error. On the
   benchmark's development tasks the plain train's mean normalised score rose from 1.279 to 1.524 and its Brier score
   fell from 0.200 to 0.183; better on six of the fourteen tasks, worse on none.
+- **Probabilities corrected automatically when it helps** (#146): one temperature, checked on out-of-fold
+  predictions; never changes an answer. Many-class results report log loss.
 - **Two sample files to try** on the upload page, for anyone without a file to hand.
 - **Data contracts** (#162): save what a good file looks like and check new files against it, line by line.
 - **Excel uploads** (#163): an .xlsx workbook is turned into CSV at upload, with the same limits.

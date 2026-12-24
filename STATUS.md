@@ -85,6 +85,12 @@ prompt builders mask the values they quote; the stored issue keeps them for the 
 lists the columns and what the provider is sent, from the server's settings. `sensitive_data.py`,
 `GET /api/privacy/{id}`, `MASK_SENSITIVE_VALUES`.
 
+**Probabilities corrected when it helps (#146).** With no calibration asked for, a classification train checks one
+temperature on the chosen model's out-of-fold probabilities (fitted on all folds but one, scored on that one) and
+applies it when log loss falls by at least 1% on two folds in three, not on a date split. The app's own estimator
+(`temperature.TemperatureScaled`), copied into the exported script; the results page says it was done and why. Many-
+class results now report log loss. Accuracy cannot move: one temperature never changes the answer a row is given.
+
 **Data contracts (#162).** `contracts.py`, `routes_contracts.py`: a contract built from the session's file as it
 stands (types, blanks, ranges, dates, allowed values up to 50, uniqueness, the approved business rules), saved as
 `contract.json` in the session folder; a new CSV or .xlsx checked against it line by line, failed (breaks outright) or

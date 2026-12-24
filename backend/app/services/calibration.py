@@ -36,6 +36,9 @@ from app.services import tuning
 logger = logging.getLogger(__name__)
 
 METHODS = ("sigmoid", "isotonic")
+# Applied by the app itself, never offered as a choice: one number that softens or sharpens every probability, which
+# never changes the answer a row is given, used when it lowers the log loss on out-of-fold predictions (#146).
+TEMPERATURE = "temperature"
 
 # Probabilities this far from what happened, on average, are worth offering to fix. Five
 # percentage points: "70% likely" that really means anywhere from 65% to 75%. The error is noisy
@@ -85,6 +88,13 @@ def eligibility(method: str, task: str, y_train) -> str | None:
 
     Returned as a sentence, because the caller says it to the person who asked.
     """
+    if method == TEMPERATURE:
+        labels = pd.Series(y_train).astype(str)
+        if task != "classification" or labels.nunique() < 2:
+            return "Temperature scaling corrects probabilities, so it applies to a target with answers to choose from."
+        if int(labels.value_counts().min()) < 2:
+            return "Every answer needs at least two training rows to be spread across folds."
+        return None
     if method not in METHODS:
         return f"'{method}' is not a calibration method; the choices are {', '.join(METHODS)}."
     labels = pd.Series(y_train).astype(str)
@@ -165,6 +175,11 @@ def estimator_factory(build, method: str, *, groups=None, ordered: bool = False)
     """
     from sklearn.calibration import CalibratedClassifierCV
 
+    if method == TEMPERATURE:
+        from app.services.temperature import TemperatureScaled
+
+        return lambda: TemperatureScaled(build(), cv=TrainingFolds(groups, ordered))
+
     def make():
         return CalibratedClassifierCV(
             estimator=build(),
@@ -211,6 +226,8 @@ def report(
     the offer: whether the probabilities are far enough off to be worth fixing and which
     methods the data supports.
     """
+    if applied and applied.get("method") == TEMPERATURE:
+        return _temperature_report(requested, applied, uncalibrated_metrics)
     if task != "classification" or "brier_score" not in uncalibrated_metrics:
         return None
     error = float(uncalibrated_metrics.get("expected_calibration_error", 0.0))
@@ -237,3 +254,25 @@ def report(
     if applied:
         out.update(before_and_after(uncalibrated_metrics, applied["metrics"]))
     return out
+
+
+def _temperature_report(requested: str, applied: dict, before: dict) -> dict:
+    """What the result says when the app corrected the probabilities itself with temperature scaling (#146): that it
+    did, why (the check on out-of-fold predictions), and the held-out numbers before and after."""
+    after = applied["metrics"]
+    compared = ("log_loss", "brier_score", "expected_calibration_error", "accuracy", "roc_auc", "roc_auc_ovr_macro")
+    keep = lambda metrics: {k: metrics[k] for k in compared if isinstance(metrics.get(k), (int, float))}  # noqa: E731
+    return {
+        "method": TEMPERATURE,
+        "requested": requested,
+        "automatic": True,
+        "check": applied.get("check"),
+        "refused_because": None,
+        "recommended": False,
+        "options": {},
+        "folds": applied["folds"],
+        "ensemble": applied["ensemble"],
+        "fitted_on": applied["fitted_on"],
+        "before": keep(before),
+        "after": keep(after),
+    }

@@ -303,6 +303,25 @@ ozone-level-8hr (0.955 → 0.957), steel-plates-fault (log loss 0.597 → 0.461)
 fits of the final ensemble's members on the training rows when it is kept; the out-of-fold predictions come from the
 fits model choice already made.
 
+## Probabilities corrected with a temperature (#146, 24 December 2026)
+
+When nothing was asked for, the plain train now checks whether one temperature (dividing the chosen model's
+log-probabilities by a number T) lowers its log loss on out-of-fold predictions, fitting T on all folds but one and
+scoring on that one, for every fold. It is applied when that gain is at least 1% and holds on two folds in three;
+it never changes the answer a row is given. Same code with the ensemble, before and after:
+
+| Tasks | Normalised mean | Brier (classes) | Tasks changed |
+|---|---|---|---|
+| Development (14) | 1.524 → 1.525 | 0.1833 → 0.1819 | vehicle, log loss 0.412 → 0.404 |
+| Held out (10) | 1.138 → 1.138 | 0.1415 → 0.1409 | none on the headline metric |
+
+A small gain, and no task worse. The first version used scikit-learn's `CalibratedClassifierCV(method="temperature")`
+and was dropped after one run: on cmc it fitted an inverse temperature of 0.00005, every probability became one third,
+log loss went from 0.926 to 1.099 and the development mean fell from 1.524 to 0.882. The app now fits its own one-
+number estimator (`temperature.TemperatureScaled`), whose source the exported script carries. The bar was raised from
+"better on average and on half the folds" after cmc showed that a 0.04% gain on the folds came out worse on held-out
+rows.
+
 ## LightGBM (#144, 24 December 2026)
 
 Built as a registry family and measured on the development tasks before being kept. Fitted plainly with the settings

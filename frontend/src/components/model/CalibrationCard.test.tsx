@@ -238,3 +238,31 @@ describe("RunHistory — calibration is part of the setup", () => {
     expect(screen.queryByText(/calibrated/)).not.toBeInTheDocument();
   });
 });
+
+describe("CalibrationCard — the automatic adjustment (#146)", () => {
+  it("says what was done, why, and that answers do not change", () => {
+    render(
+      <CalibrationCard
+        report={{
+          method: "temperature",
+          requested: "none",
+          automatic: true,
+          check: { temperature: 0.79, folds_better: 12, folds: 15, log_loss_before: 0.469, log_loss_after: 0.458, applied: true },
+          refused_because: null,
+          recommended: false,
+          options: {},
+          folds: 5,
+          ensemble: false,
+          fitted_on: "cross-validation over 5 folds of the 600 training rows; the test set was not consulted",
+          before: { log_loss: 0.447, accuracy: 0.804 },
+          after: { log_loss: 0.431, accuracy: 0.804 },
+        }}
+      />
+    );
+    expect(screen.getByText("Probabilities adjusted automatically")).toBeInTheDocument();
+    expect(screen.getByText(/less sure of itself than it should be/)).toBeInTheDocument();
+    expect(screen.getByText(/on 12 of 15 folds/)).toBeInTheDocument();
+    expect(screen.getByText(/never changes which answer a row is given/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});

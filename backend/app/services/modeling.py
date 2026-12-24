@@ -1160,6 +1160,14 @@ def evaluate(pipeline, X_test, y_test, task: str, positive_label: str | None = N
         macro = _macro_ovr_auc(pipeline, X_test, y_true, labels)
         if macro is not None:
             scores["roc_auc_ovr_macro"] = round(macro, 4)
+        # How honest the probabilities are, as models of many answers are chosen (#132): log loss, lower is better.
+        # Reported so a probability correction (#146) can be seen working.
+        try:
+            proba = pipeline.predict_proba(X_test)
+            classes = [str(c) for c in pipeline.classes_]
+            scores["log_loss"] = round(float(sk.log_loss(y_true, np.clip(proba, 1e-15, 1.0), labels=classes)), 4)
+        except Exception:  # noqa: BLE001
+            logger.debug("Log loss could not be computed", exc_info=True)
 
     scores["confusion_matrix"] = sk.confusion_matrix(y_true, y_pred, labels=labels).tolist()
     scores["labels"] = labels
@@ -2307,6 +2315,40 @@ def _weighted_ensemble(out_of_fold: dict[str, list], scores: dict[str, dict], y_
     }
 
 
+def _temperature_check(chosen: str, ensemble: dict | None, out_of_fold: dict[str, list], y_train, task: str) -> dict | None:
+    """The nested temperature check (#146, temperature.py) on the chosen model's out-of-fold probabilities -- for a
+    kept ensemble, its members' predictions combined with its weights, fold by fold. None for a regression, or when
+    the predictions are not there to check."""
+    from app.services import temperature
+    from app.services.ensembling import FoldPredictions, combine
+
+    if task != "classification":
+        return None
+    if ensemble is not None and chosen == ensemble["model"]:
+        weights = {m["model"]: m["weight"] for m in ensemble["members"]}
+        if not all(out_of_fold.get(m) for m in weights):
+            return None
+        count = len(out_of_fold[next(iter(weights))])
+        folds = [
+            FoldPredictions(
+                out_of_fold[next(iter(weights))][i].rows,
+                combine({m: out_of_fold[m][i].values for m in weights}, weights),
+                out_of_fold[next(iter(weights))][i].classes,
+            )
+            for i in range(count)
+        ]
+    else:
+        folds = out_of_fold.get(chosen) or []
+    if not folds or folds[0].classes is None:
+        return None
+    try:
+        found = temperature.check(folds, y_train, folds[0].classes)
+    except Exception:  # noqa: BLE001 -- a refinement, never a reason to fail a train
+        logger.warning("The temperature check failed", exc_info=True)
+        return None
+    return None if found is None else found.as_dict()
+
+
 def ensemble_settings(selection: dict, model_params: dict | None, task: str) -> dict | None:
     """The registry settings of the weighted ensemble a selection kept (#145): its members, each with the settings
     it was scored with, and their weights. None when the selection did not keep one."""
@@ -2503,6 +2545,7 @@ def choose_on_training_folds(
         "std": ensemble["scores"]["std"],
         "kept": chosen == ensemble["model"],
     }
+    temperature_check = _temperature_check(chosen, ensemble, out_of_fold, y_train, task)
     metric = tuning.scoring_for(task, y_train)
     comparison = runner_up_comparison(scores, chosen, top)
     rule_note = None
@@ -2583,6 +2626,8 @@ def choose_on_training_folds(
         "chance_note": chance_note,
         # The weighted ensemble that was weighed with the others (#145), kept or not; None when there was none.
         "ensemble": ensemble_note,
+        # Whether temperature scaling lowers the chosen model's log loss on out-of-fold predictions (#146).
+        "temperature": temperature_check,
         "chosen_on": (
             f"cross-validated {metric} over {scores[chosen]['folds']} folds of "
             f"{'a sample of ' + format(used_rows, ',') + ' of the ' + format(available, ',') if used_rows < available else 'the'}"
@@ -2980,10 +3025,18 @@ def train_candidates(
     # on everything -- intervals, charts, the cut-off, the saved file -- describes it.
     uncalibrated = dict(best["metrics"])
     uncalibrated_points = best["diagnostics"].get("calibration")
+    # When nothing was asked for and temperature scaling lowered the log loss on out-of-fold predictions (#146), the
+    # app corrects the probabilities itself: one number, which never changes the answer a row is given.
+    automatic_temperature = (selection.get("temperature") or {}) if calibration == "none" else {}
+    # Not on a date split: its folds validate only the later rows, and the correction needs every row predicted once.
+    if automatic_temperature.get("applied") and task == "classification" and split_strategy != "time":
+        calibration = calibration_service.TEMPERATURE
     applied_calibration = None
     calibration_refusal = None
     point_build = build_best
-    if calibration != "none" and task == "classification" and "brier_score" in uncalibrated:
+    if calibration != "none" and task == "classification" and (
+        "brier_score" in uncalibrated or calibration == calibration_service.TEMPERATURE
+    ):
         calibration_refusal = calibration_service.eligibility(calibration, task, y_train)
         if calibration_refusal is None:
             try:
@@ -3002,6 +3055,7 @@ def train_candidates(
                 )
                 applied_calibration = {
                     "method": calibration,
+                    "check": automatic_temperature or None,
                     "folds": fold_count,
                     "ensemble": split_strategy == "time",
                     "metrics": after,

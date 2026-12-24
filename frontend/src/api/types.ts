@@ -659,20 +659,32 @@ export interface OperatingPointRequest {
 export type CalibrationMethod = "none" | "sigmoid" | "isotonic";
 
 export interface CalibrationReport {
-  /** What was applied; "none" when the probabilities are the model's own. */
-  method: CalibrationMethod;
+  /** What was applied; "none" when the probabilities are the model's own. "temperature" is applied by the app itself
+   * when it lowered the log loss on out-of-fold predictions (#146); it is never offered as a choice. */
+  method: CalibrationMethod | "temperature";
+  /** True when the app applied it without being asked (temperature scaling). */
+  automatic?: boolean;
+  /** The out-of-fold check behind an automatic adjustment. */
+  check?: {
+    temperature: number;
+    folds_better: number;
+    folds: number;
+    log_loss_before: number;
+    log_loss_after: number;
+    applied: boolean;
+  } | null;
   requested: CalibrationMethod;
   /** Why a request was declined, e.g. isotonic on too few rows. The model is left as it was. */
   refused_because: string | null;
   /** Above this and clearly above chance, calibration is offered. */
-  ece_threshold: number;
+  ece_threshold?: number;
   /** The uncalibrated model's calibration error on the held-out rows. */
-  error: number;
+  error?: number;
   /** What a perfectly calibrated model would still show on this many rows. */
-  chance_error: number | null;
+  chance_error?: number | null;
   /** True when the error is past the bar and past chance, and nothing has been applied yet. */
   recommended: boolean;
-  options: Record<"sigmoid" | "isotonic", { available: boolean; reason: string | null }>;
+  options: Partial<Record<"sigmoid" | "isotonic", { available: boolean; reason: string | null }>>;
   folds: number;
   /** True for a forward-in-time split, where the calibrated model averages one copy per fold. */
   ensemble: boolean;

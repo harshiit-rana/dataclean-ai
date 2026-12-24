@@ -69,7 +69,8 @@ export function requestFromResult(result: ModelResult): TrainRequest {
     clip_outliers: result.features.clipped ?? [],
     keep_identical_rows_together: result.split.keep_duplicates_together ?? false,
     sealed_holdout: result.split.sealed ?? false,
-    calibration: result.calibration?.method ?? "none",
+    // An automatic adjustment (#146) is asked for as "none": the app decides it again on the folds.
+    calibration: result.calibration?.method === "temperature" ? "none" : (result.calibration?.method ?? "none"),
     // A sealed holdout has fixed parts, so the fraction is not part of what is rebuilt.
     test_size: result.split.sealed ? null : (result.split.requested_test_size ?? null),
     time_gap_days: result.split.strategy === "time" ? result.split.gap_days || null : null,

@@ -37,6 +37,7 @@ export function CalibrationCard({
 }) {
   if (!report) return null;
 
+  if (report.method === "temperature") return <Adjusted report={report} />;
   if (report.method !== "none") return <Applied report={report} onCalibrate={onCalibrate} busy={busy} />;
 
   if (report.refused_because) {
@@ -61,7 +62,7 @@ export function CalibrationCard({
         <CardTitle className="text-base">Its probabilities may not mean what they say</CardTitle>
         <p className="text-sm text-muted-foreground">
           On the held-out rows its probabilities are off by{" "}
-          {points(report.error)}{" "}
+          {points(report.error ?? undefined)}{" "}
           {report.chance_error != null
             ? `(about ${(report.chance_error * 100).toFixed(1)} would be chance on this many rows) `
             : ""}
@@ -190,6 +191,72 @@ function Applied({
             </Button>
           </div>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The app's own correction (#146): one number that made the probabilities more or less sure, applied because it
+ * lowered the log loss on predictions for rows the model had not been fitted on. Not a choice the user made, so the
+ * card says what it did, why, and what it cannot have changed. */
+function Adjusted({ report }: { report: CalibrationReport }) {
+  const check = report.check;
+  const before = report.before ?? {};
+  const after = report.after ?? {};
+  const rows: { label: string; key: string; hint?: string }[] = [
+    { label: "Log loss", key: "log_loss", hint: "lower is better" },
+    { label: "Brier score", key: "brier_score", hint: "lower is better" },
+    { label: "Calibration error", key: "expected_calibration_error", hint: "lower is better" },
+    { label: "Accuracy", key: "accuracy" },
+  ];
+  const sharpened = check ? check.temperature < 1 : null;
+  return (
+    <Card className="border-emerald-500/30">
+      <CardHeader>
+        <CardTitle className="text-base">Probabilities adjusted automatically</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          {sharpened === null
+            ? "Its probabilities were rescaled"
+            : sharpened
+              ? "The model was less sure of itself than it should be, so its probabilities were made more decided"
+              : "The model was more sure of itself than it should be, so its probabilities were softened"}
+          {check
+            ? ` (temperature ${check.temperature.toFixed(2)}): on predictions for rows it had not been fitted on, this lowered the log loss from ${check.log_loss_before.toFixed(3)} to ${check.log_loss_after.toFixed(3)}, and on ${check.folds_better} of ${check.folds} folds.`
+            : "."}{" "}
+          It never changes which answer a row is given.
+        </p>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <caption className="sr-only">Held-out scores before and after the adjustment</caption>
+            <thead>
+              <tr>
+                <th className="border-b border-border px-2 py-1.5 text-left font-medium"><span className="sr-only">Measure</span></th>
+                <th className="border-b border-border px-2 py-1.5 text-right font-medium">Before</th>
+                <th className="border-b border-border px-2 py-1.5 text-right font-medium">After</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows
+                .filter((row) => typeof before[row.key] === "number" && typeof after[row.key] === "number")
+                .map((row) => (
+                  <tr key={row.key} className="border-b border-border last:border-0">
+                    <td className="px-2 py-1.5">
+                      {row.label}
+                      {row.hint && <span className="ml-2 text-xs text-muted-foreground">{row.hint}</span>}
+                    </td>
+                    <td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">{num(before[row.key])}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{num(after[row.key])}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-muted-foreground">
+          Fitted on {report.fitted_on}. The held-out rows were scored once more, with it, to show the change; they took
+          no part in the decision. The exported script and the saved model include it.
+        </p>
       </CardContent>
     </Card>
   );

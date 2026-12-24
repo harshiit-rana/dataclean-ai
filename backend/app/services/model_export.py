@@ -325,7 +325,7 @@ def _metric_imports(task: str, brier: bool = False) -> str:
 def _calibration_applied(result: dict) -> dict | None:
     """The calibration report, when the model delivered is a calibrated one."""
     report = result.get("calibration") or {}
-    return report if report.get("method") in ("sigmoid", "isotonic") else None
+    return report if report.get("method") in ("sigmoid", "isotonic", "temperature") else None
 
 
 def _calibration_block(result: dict, report: dict) -> str:
@@ -386,10 +386,18 @@ def _calibration_block(result: dict, report: dict) -> str:
 CALIBRATION_METHOD = {_literal(report["method"])}
 fold_labels = y_train.astype(str)
 calibration_folds = list({splitter}.split({arguments}))
-pipeline = CalibratedClassifierCV(
-    base_pipeline, method=CALIBRATION_METHOD, cv=calibration_folds, ensemble={bool(report.get("ensemble"))},
-)
+{_calibrator_line(report)}
 '''
+
+
+def _calibrator_line(report: dict) -> str:
+    if report.get("method") == "temperature":
+        # The app's own estimator (#146), whose source is above: one temperature fitted on out-of-fold probabilities.
+        return "pipeline = TemperatureScaled(base_pipeline, cv=calibration_folds)"
+    return (
+        "pipeline = CalibratedClassifierCV(\n"
+        f"    base_pipeline, method=CALIBRATION_METHOD, cv=calibration_folds, ensemble={bool(report.get('ensemble'))},\n)"
+    )
 
 
 def _calibration_imports(result: dict, report: dict) -> str:
@@ -398,10 +406,15 @@ def _calibration_imports(result: dict, report: dict) -> str:
     ordered = strategy == "time" and bool(split.get("time_column"))
     grouped = strategy == "group" and bool(split.get("group_column"))
     copies = bool(split.get("keep_duplicates_together")) and not ordered and not grouped
+    calibrator = "from sklearn.calibration import CalibratedClassifierCV"
+    if report.get("method") == "temperature":
+        from app.services import temperature
+
+        calibrator = temperature.source().rstrip() + "\n"
     if ordered:
-        return "from sklearn.calibration import CalibratedClassifierCV"
+        return calibrator
     splitter = "StratifiedGroupKFold" if (grouped or copies) else "StratifiedKFold"
-    return f"from sklearn.calibration import CalibratedClassifierCV\nfrom sklearn.model_selection import {splitter}"
+    return f"{calibrator}\nfrom sklearn.model_selection import {splitter}"
 
 
 def _uses_time_folds(result: dict, calibrated: dict | None) -> bool:
