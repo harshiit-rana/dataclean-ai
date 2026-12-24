@@ -101,3 +101,11 @@ def test_recipes_go_with_the_account():
     me = ana.get("/api/auth/me").json()["user"]
     ana.request("DELETE", "/api/auth/account", json={"password": "a long password 1"})
     assert accounts.recipes_of(get_settings().data_dir, me["id"]) == []
+
+
+def test_the_cleaned_file_is_safe_to_open_in_a_spreadsheet():
+    ana = user()
+    recipe = ana.post("/api/recipes", json={"session_id": session_of(ana), "name": "R"}).json()["recipe"]
+    hostile = b"id,spend,plan\n1,10,=HYPERLINK(1)\n"
+    ran = ana.post(f"/api/recipes/{recipe['id']}/run", files={"file": ("h.csv", io.BytesIO(hostile), "text/csv")}).json()
+    assert "'=HYPERLINK(1)" in ran["cleaned_csv"]  # #112: a spreadsheet will not run it

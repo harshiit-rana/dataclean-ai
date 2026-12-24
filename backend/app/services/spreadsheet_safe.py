@@ -72,3 +72,21 @@ def csv_download(path: Path, filename: str) -> Response:
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+def frame_csv_text(frame: pd.DataFrame) -> str:
+    """A frame as CSV text, neutralised: for downloads built in memory rather than read from a stored file."""
+    safe, _ = neutralise(frame)
+    buffer = io.StringIO()
+    safe.to_csv(buffer, index=False, lineterminator="\n")
+    return buffer.getvalue()
+
+
+def frame_download(frame: pd.DataFrame, filename: str) -> Response:
+    """A frame served as a CSV download, neutralised, like `csv_download`."""
+    return Response(
+        frame_csv_text(frame).encode("utf-8"),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+

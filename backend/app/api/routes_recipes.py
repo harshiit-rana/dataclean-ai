@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
-import io
 from typing import Optional
 
 import pandas as pd
@@ -115,8 +114,10 @@ async def run_recipe(
         )).csv_bytes
     new = read_csv_bytes(raw)
     applied = await asyncio.to_thread(replay.apply, new, _steps_of(found["steps"]), target_column=target_column)
-    out = io.StringIO()
-    applied.frame.to_csv(out, index=False)
+    from app.services import spreadsheet_safe
+
+    # A download a spreadsheet will open, neutralised like every other (#112).
+    cleaned_csv = spreadsheet_safe.frame_csv_text(applied.frame)
     return {
         "recipe": {"id": found["id"], "name": found["name"]},
         "file_name": file.filename,
@@ -125,5 +126,5 @@ async def run_recipe(
         "steps": [s.as_dict() for s in applied.steps],
         "dropped": [{"row": int(r) + 2, "why": why} for r, why in list(applied.dropped.items())[:50]],
         "dropped_count": len(applied.dropped),
-        "cleaned_csv": out.getvalue(),
+        "cleaned_csv": cleaned_csv,
     }

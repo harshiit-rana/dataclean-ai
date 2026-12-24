@@ -8,8 +8,6 @@ sensitive-data scan and the action log -- so it agrees with the rest of the app.
 
 from __future__ import annotations
 
-import csv
-import io
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -75,14 +73,15 @@ def build(df: pd.DataFrame, *, action_log: list[dict] | None = None, file_name: 
     }
 
 
+def as_frame(dictionary: dict) -> pd.DataFrame:
+    return pd.DataFrame(dictionary["entries"], columns=FIELDS)
+
+
 def as_csv(dictionary: dict) -> str:
-    out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=FIELDS, lineterminator="\n")
-    writer.writeheader()
-    for entry in dictionary["entries"]:
-        # Spreadsheet-safe: a cell starting with = + - @ would run as a formula (#112).
-        writer.writerow({k: ("'" + v if isinstance(v, str) and v[:1] in "=+-@" else v) for k, v in entry.items()})
-    return out.getvalue()
+    """The dictionary as CSV text, neutralised like every CSV the app serves (#112)."""
+    from app.services import spreadsheet_safe
+
+    return spreadsheet_safe.frame_csv_text(as_frame(dictionary))
 
 
 def _cell(text: str) -> str:

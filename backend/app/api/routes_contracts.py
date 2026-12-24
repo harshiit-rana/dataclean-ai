@@ -127,8 +127,9 @@ async def get_dictionary(
         return PlainTextResponse(data_dictionary.as_markdown(dictionary), media_type="text/markdown",
                                  headers={"Content-Disposition": 'attachment; filename="data-dictionary.md"'})
     if format == "csv":
-        return PlainTextResponse(data_dictionary.as_csv(dictionary), media_type="text/csv",
-                                 headers={"Content-Disposition": 'attachment; filename="data-dictionary.csv"'})
+        from app.services import spreadsheet_safe
+
+        return spreadsheet_safe.frame_download(data_dictionary.as_frame(dictionary), "data-dictionary.csv")
     return {"session_id": session_id, **dictionary}
 
 
