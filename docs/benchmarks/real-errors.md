@@ -84,3 +84,26 @@ Cells flagged and right, by kind of finding (all datasets):
 - **Repair barely moves the score** (repair recall under 1%). Only a fix whose target value is knowable from the file
   itself (a parsed number, a unified spelling, one date format) can be right, and those are a small share of what
   people get wrong.
+
+## Typos (#160, 24 December 2026)
+
+A new finding: a rare spelling that is almost certainly a typo of a much commoner one, merged into it by
+`merge_typo_variants`. The rules are conservative because merging two real values is damage: the rare spelling occurs
+at most 3 times and the likely one at least 10 times as often; both are 6 letters or longer with no digits; one edit
+apart (an adjacent swap counts as one), two only when both are 10 letters or longer; a list such as
+`English,Danish` is compared item by item, with exactly one item allowed to differ; and a rare spelling equally close
+to two common ones is left alone. Same benchmark, same code otherwise, run with the finding off and on:
+
+| Dataset | Detection recall, off → on | Columns with errors flagged | Repair recall | Correct values overwritten |
+|---|---|---|---|---|
+| hospital | 0.181 → 0.430 | 3 → 10 of 17 | 0.000 → 0.249 | 0 → 0 |
+| flights | 0.470 → 0.470 | 4 of 4 | 0.009 → 0.009 | 0 → 0 |
+| beers | 0.295 → 0.295 | 4 → 5 of 5 | 0.004 → 0.004 | 5 → 6 |
+| rayyan | 0.169 → 0.169 | 7 of 8 | 0.000 → 0.000 | 155 → 155 |
+| movies_1 | 0.060 → 0.060 | 8 of 11 | 0.002 → 0.002 | 1 → 1 |
+
+The new finding flagged 128 cells, 127 of them errors (99%), and repaired 127 typos in hospital. Its one mistake:
+beers' `Cortland` merged into `Portland`, two real towns one letter apart, which no rule about spelling can tell
+apart. The first version of the rules, which compared whole values and allowed two edits from 8 letters, also turned
+`English,Danish` into `English,Spanish`, `Austria` into `Australia` and `Comedy,Short` into `Comedy,Sport` (10 correct
+values); comparing lists item by item and raising the length bars removed all of them for 10 fewer typos found.

@@ -212,6 +212,42 @@ def _detect_inconsistent_casing(df: pd.DataFrame) -> list[ColumnIssue]:
     return issues
 
 
+def _detect_typo_variants(df: pd.DataFrame) -> list[ColumnIssue]:
+    """Rare spellings that are almost certainly typos of a much commoner one (#160): 'Califronia' beside 340
+    'California'. Conservative by design -- see `operations.typo_variant_mapping`."""
+    from app.services.operations import typo_variant_mapping
+
+    issues = []
+    for col in df.columns:
+        if df[col].dtype != object:
+            continue
+        mapping = typo_variant_mapping(df[col])
+        if not mapping:
+            continue
+        counts = df[col].value_counts()
+        pairs = sorted(
+            ({"value": rare, "count": int(counts.get(rare, 0)), "likely": likely, "likely_count": int(counts.get(likely, 0))}
+             for rare, likely in mapping.items()),
+            key=lambda p: (-p["likely_count"], p["value"]),
+        )
+        shown = ", ".join(f"{p['value']!r} for {p['likely']!r}" for p in pairs[:3])
+        issues.append(
+            ColumnIssue(
+                issue_id=generate_issue_id(),
+                column_name=col,
+                issue_type="inconsistent_format",
+                severity="low",
+                description=(
+                    f"Column '{col}' has {len(pairs)} rare spelling(s) that look like typos of a much commoner one "
+                    f"(e.g. {shown})."
+                ),
+                stats={"typo_pairs": pairs[:50], "typo_count": len(pairs), "distinct_values": int(df[col].nunique())},
+                priority_score=0.3,
+            )
+        )
+    return issues
+
+
 def _detect_stray_whitespace(df: pd.DataFrame) -> list[ColumnIssue]:
     """Text with spaces before or after it: `' basic '` beside `basic`.
 
@@ -399,6 +435,7 @@ def detect_issues(df: pd.DataFrame) -> list[ColumnIssue]:
     issues += _detect_inconsistent_date_formats(df)
     issues += _detect_inconsistent_casing(df)
     issues += _detect_stray_whitespace(df)
+    issues += _detect_typo_variants(df)
     issues += _detect_outliers(df)
     issues += _detect_high_cardinality(df)
     issues.sort(key=lambda i: i.priority_score, reverse=True)

@@ -184,6 +184,8 @@ def finding_kind(issue) -> str:
         return issue.issue_type
     if "padded_values" in issue.stats:
         return "stray_whitespace"
+    if "typo_pairs" in issue.stats:
+        return "typo_variants"
     if "formats_found" in issue.stats:
         return "date_formats"
     return "inconsistent_casing"
@@ -268,6 +270,8 @@ def REFERENCE_FIX(issue, frame: pd.DataFrame) -> tuple[str, dict] | None:  # noq
         return "unify_case_variants", {"column": column}
     if kind == "stray_whitespace":
         return "trim_whitespace", {"column": column}
+    if kind == "typo_variants":
+        return "merge_typo_variants", {"column": column}
     if kind == "date_formats":
         return "standardize_dates", {"column": column}
     if kind == "missing_values":

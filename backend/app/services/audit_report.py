@@ -24,6 +24,7 @@ _OPERATION_LABELS = {
     "cast_to_numeric": "Converted to numbers",
     "cast_to_datetime": "Converted to dates",
     "unify_case_variants": "Merged spellings that differ only in capitals",
+    "merge_typo_variants": "Merged rare spellings into the commoner one they are typos of",
     "standardize_case": "Rewrote every value in one case",
     "trim_whitespace": "Removed leading/trailing spaces",
     "standardize_dates": "Standardized date formats",

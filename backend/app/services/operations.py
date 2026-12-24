@@ -26,6 +26,7 @@ from __future__ import annotations
 import ast
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Callable
 
@@ -250,6 +251,112 @@ def _unify_case_variants(df: pd.DataFrame, params: dict, learned: dict | None = 
     return out
 
 
+# --- typo variants (#160) -------------------------------------------------------------------------------------------
+# A rare spelling is merged into a commoner one only when every one of these holds, because merging two real values
+# (two towns, two products) is damage, and damage is worse than a typo left alone:
+TYPO_MIN_LENGTH = 6        # shorter words are too often different words one letter apart ("short", "sport")
+# Two edits are allowed only between words of 10 letters or more (`_word_typo_distance`).
+TYPO_RATIO = 10            # the likely spelling is at least this many times commoner
+TYPO_MAX_RARE = 3          # and the rare one occurs at most this many times
+TYPO_MAX_DISTINCT = 2000   # columns with more distinct values are free text or ids, and comparing them is slow
+
+
+def _edit_distance(a: str, b: str, limit: int) -> int:
+    """Damerau-Levenshtein distance (an adjacent swap counts as one edit), stopping early past `limit`."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    previous2: list[int] = []
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        current = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            cost = 0 if ca == cb else 1
+            current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            if i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                current[j] = min(current[j], previous2[j - 2] + 1)
+        if min(current) > limit:
+            return limit + 1
+        previous2, previous = previous, current
+    return previous[-1]
+
+
+_LIST_SEPARATORS = re.compile(r"\s*[,;|/]\s*")
+
+
+def _word_typo_distance(a: str, b: str) -> int | None:
+    """The edits between two single words when one could be a typo of the other, else None. Two edits only when both
+    are long (10 letters or more): "Australia" is two edits from "Austria" and "Panama" from "Canada", all real."""
+    if min(len(a), len(b)) < TYPO_MIN_LENGTH or any(ch.isdigit() for ch in a + b):
+        return None
+    limit = 2 if min(len(a), len(b)) >= 10 else 1
+    distance = _edit_distance(a, b, limit)
+    return distance if distance <= limit else None
+
+
+def _typo_distance(a: str, b: str) -> int | None:
+    """The edits between two values when one could be a typo of the other. A list ("English,Danish") is compared
+    item by item: exactly one item may differ, and that item must pass on its own -- otherwise two edits spread over
+    a long list turn "Danish" into "Spanish"."""
+    parts_a, parts_b = _LIST_SEPARATORS.split(a), _LIST_SEPARATORS.split(b)
+    if len(parts_a) > 1 or len(parts_b) > 1:
+        if len(parts_a) != len(parts_b):
+            return None
+        differing = [(x, y) for x, y in zip(parts_a, parts_b) if x != y]
+        if len(differing) != 1:
+            return None
+        return _word_typo_distance(*differing[0])
+    return _word_typo_distance(a, b)
+
+
+def typo_variant_mapping(series: pd.Series) -> dict[str, str]:
+    """{rare spelling: the commoner spelling it is most likely a typo of}, for the spellings that pass every test
+    above. Spellings are compared trimmed and ignoring capitals; a rare one equally close to two common ones is left
+    alone, since which it meant cannot be told."""
+    text = series.dropna()
+    text = text[text.map(lambda v: isinstance(v, str))]
+    counts = text.value_counts()
+    if counts.empty or len(counts) > TYPO_MAX_DISTINCT:
+        return {}
+    by_key: dict[str, int] = {}
+    spelling_of: dict[str, str] = {}
+    for spelling, count in counts.items():
+        key = str(spelling).strip().casefold()
+        by_key[key] = by_key.get(key, 0) + int(count)
+        spelling_of.setdefault(key, str(spelling))  # the commonest raw spelling of each word
+    common = [k for k, c in by_key.items() if len(k) >= TYPO_MIN_LENGTH and not any(ch.isdigit() for ch in k)]
+    mapping: dict[str, str] = {}
+    for rare, rare_count in by_key.items():
+        if rare_count > TYPO_MAX_RARE or len(rare) < TYPO_MIN_LENGTH or any(ch.isdigit() for ch in rare):
+            continue
+        matches = [
+            (d, k) for k in common
+            if k != rare and by_key[k] >= TYPO_RATIO * rare_count and (d := _typo_distance(rare, k)) is not None
+        ]
+        if not matches:
+            continue
+        best = min(d for d, _ in matches)
+        nearest = [k for d, k in matches if d == best]
+        if len(nearest) != 1:
+            continue
+        target = spelling_of[nearest[0]]
+        for spelling in counts.index:
+            if str(spelling).strip().casefold() == rare:
+                mapping[str(spelling)] = target
+    return mapping
+
+
+def _merge_typo_variants(df: pd.DataFrame, params: dict, learned: dict | None = None) -> pd.DataFrame:
+    """Replaces each rare spelling that is almost certainly a typo of a much commoner one (`typo_variant_mapping`),
+    and nothing else. Learned from the session's file and replayed as that table on new files, like
+    `unify_case_variants`."""
+    column = _require_column(df, params)
+    mapping = learned["mapping"] if learned else typo_variant_mapping(df[column])
+    out = df.copy()
+    if mapping:
+        out[column] = out[column].map(lambda value: mapping.get(value, value) if isinstance(value, str) else value)
+    return out
+
+
 def _trim_whitespace(df: pd.DataFrame, params: dict) -> pd.DataFrame:
     column = _require_column(df, params)
     out = df.copy()
@@ -410,6 +517,12 @@ OPERATIONS: dict[str, Operation] = {
             True,
             _unify_case_variants,
         ),
+        Operation(
+            "merge_typo_variants",
+            "Merge rare spellings that are almost certainly typos of a much commoner one, leaving other values alone",
+            True,
+            _merge_typo_variants,
+        ),
         Operation("standardize_case", "Rewrite every value in one case (lower, upper or title)", True, _standardize_case),
         Operation("trim_whitespace", "Remove leading/trailing spaces", True, _trim_whitespace),
         Operation("standardize_dates", "Rewrite all dates in one consistent format", True, _standardize_dates),
@@ -505,7 +618,8 @@ def parse_operation(text: str) -> tuple[str, dict] | None:
 
 # Operations whose effect depends on a statistic read from the data they are applied to.
 LEARNED_OPERATIONS = frozenset(
-    {"fill_median", "fill_mean", "fill_mode", "cap_outliers", "drop_outlier_rows", "unify_case_variants"}
+    {"fill_median", "fill_mean", "fill_mode", "cap_outliers", "drop_outlier_rows", "unify_case_variants",
+     "merge_typo_variants"}
 )
 
 
@@ -540,6 +654,8 @@ def learn(df: pd.DataFrame, name: str, params: dict) -> dict | None:
         # The session's own spellings: a new file's "Plus" becomes the "plus" the model was trained on, whichever is
         # commoner in the new file. A spelling the session never had stays as it is (validation names it as unseen).
         return {"mapping": case_variant_mapping(df[column])}
+    if name == "merge_typo_variants":
+        return {"mapping": typo_variant_mapping(df[column])}
     lower, upper = _iqr_bounds(_require_numeric(df, column))
     return {"lower": _plain(lower), "upper": _plain(upper)}
 

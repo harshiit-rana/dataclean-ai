@@ -74,7 +74,7 @@ def _lines(name: str, params: dict, learned: dict | None, frame: pd.DataFrame) -
         return [f"{_col(params)} = pd.to_numeric({_col(params)}, errors=\"coerce\")"]
     if name == "cast_to_datetime":
         return [f"{_col(params)} = pd.to_datetime({_col(params)}, errors=\"coerce\", format=\"mixed\")"]
-    if name == "unify_case_variants":
+    if name in ("unify_case_variants", "merge_typo_variants"):
         return [f"{_col(params)} = {_col(params)}.replace({_r(learned['mapping'])})"]
     if name == "standardize_case":
         case = params.get("case", "lower")
@@ -131,6 +131,7 @@ _LABELS = {
     "cast_to_numeric": "Convert {col} to numbers",
     "cast_to_datetime": "Convert {col} to dates",
     "unify_case_variants": "Merge spellings in {col} that differ only in capitals",
+    "merge_typo_variants": "Merge rare spellings in {col} into the commoner one they are typos of",
     "standardize_case": "Rewrite every value in {col} in one case",
     "trim_whitespace": "Remove spaces around the text in {col}",
     "standardize_dates": "Rewrite the dates in {col} in one format",

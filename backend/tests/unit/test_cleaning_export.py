@@ -44,6 +44,9 @@ ORIGINAL = pd.DataFrame(
 EVERY_OPERATION = [
     _entry(0, "trim_whitespace", "plan"),
     _entry(1, "unify_case_variants", "plan"),
+    # Ten rows cannot hold a typo pair at its 10-to-1 ratio, so the table here is empty and the step a no-op; the
+    # replace with a real table is covered in test_typo_variants.py (#160).
+    _entry(19, "merge_typo_variants", "region"),
     _entry(2, "standardize_case", "plan", case="lower"),
     _entry(3, "fill_mode", "region"),
     _entry(4, "fill_median", "spend"),

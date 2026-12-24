@@ -123,6 +123,8 @@ def flagged_cells(frame: pd.DataFrame, issue) -> pd.Series:
     text = values.astype(str).where(present)
     if kind == "stray_whitespace":
         return present & (text != text.str.strip())
+    if kind == "typo_variants":
+        return present & text.isin({p["value"] for p in issue.stats.get("typo_pairs", [])})
     if kind == "inconsistent_casing":
         folded = text.str.lower()
         commonest = text.groupby(folded).agg(lambda s: s.value_counts().index[0])
