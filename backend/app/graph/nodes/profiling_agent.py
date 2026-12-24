@@ -16,7 +16,7 @@ from langgraph.config import get_stream_writer
 
 from app.config import get_settings
 from app.models.graph_state import GraphState
-from app.services import ml_readiness, profiling
+from app.services import ml_readiness, profiling, sensitive_data
 from app.services.llm_client import get_llm_client
 from app.services.prompts.profiling_prompts import (
     build_profiling_agent_messages,
@@ -63,6 +63,10 @@ async def profiling_agent(state: GraphState) -> dict:
     # Adds the findings that only exist once a prediction target is known (leakage, unusable
     # target). A no-op when the user didn't name one.
     issues = ml_readiness.augment_issues(df, issues, state.goal_context)
+    # Issues on columns that look personal are tagged, so every prompt built from them masks the values they quote
+    # (#159). Found from the file itself, before any call to the provider.
+    if get_settings().mask_sensitive_values:
+        sensitive_data.tag_issues(issues, sensitive_data.scan(df))
 
     if issues:
         settings = get_settings()

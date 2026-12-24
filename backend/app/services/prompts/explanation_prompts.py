@@ -53,6 +53,9 @@ capitals, into the most common one, and leaves every other value as written. sta
 (which also takes case="lower" | "upper" | "title") rewrites every value in the column and \
 damages names, codes and acronyms, so propose it only when the column holds free words with no \
 meaningful capitals.
+- For rare spellings that look like typos of a commoner one (stats has typo_pairs) use \
+merge_typo_variants(column=...): it replaces only the listed rare spellings, each with the commoner \
+spelling it is one or two letters away from, and leaves everything else as written.
 - standardize_dates also takes format="%Y-%m-%d" (or another strftime format).
 - fill_constant also takes value="<the fill value>".
 
@@ -104,6 +107,10 @@ def build_explanation_messages(
         )
     else:
         goal_block = "use_case=unspecified (no goal context was provided)"
+    # Values from a column that looks personal are masked for the provider (#159); the card's fix uses the real ones.
+    from app.services.sensitive_data import for_prompt
+
+    description, stats = for_prompt(issue.description, issue.stats)
     human = (
         f"Goal context: {goal_block}\n\n"
         "Issue:\n"
@@ -111,8 +118,8 @@ def build_explanation_messages(
             f"- column: {issue.column_name}\n"
             f"- type: {issue.issue_type}\n"
             f"- severity: {issue.severity}\n"
-            f"- description: {issue.description}\n"
-            f"- stats: {issue.stats}"
+            f"- description: {description}\n"
+            f"- stats: {stats}"
         )
         + "\n\n"
         "Write the suggestion card now."

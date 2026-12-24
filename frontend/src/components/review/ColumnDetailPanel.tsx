@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ColumnIssue, PreviewColumn, PreviewResponse } from "@/api/types";
+import { ColumnProfileView } from "@/components/review/ColumnProfileView";
 
 interface ColumnDetailPanelProps {
   column: PreviewColumn;
@@ -63,6 +64,9 @@ export function ColumnDetailPanel({ column, issues, preview, onClose }: ColumnDe
             <p className="font-medium">{column.unique_count.toLocaleString()}</p>
           </div>
         </div>
+
+        {/* The whole file, not the preview: meaning, values, spread, gaps (#158). */}
+        <ColumnProfileView sessionId={preview.session_id} column={column.name} />
 
         <div>
           <p className="mb-1 font-medium">Role in your data</p>

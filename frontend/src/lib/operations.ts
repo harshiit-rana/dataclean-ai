@@ -12,6 +12,8 @@ export const OPERATION_LABELS: Record<string, string> = {
   cast_to_datetime: "Converted to dates",
   standardize_case: "Made capitalization consistent",
   trim_whitespace: "Removed extra spaces",
+  unify_case_variants: "Merged spellings that differ only in capitals",
+  merge_typo_variants: "Merged typos into the commoner spelling",
   standardize_dates: "Standardized date formats",
   cap_outliers: "Clamped extreme values",
   drop_outlier_rows: "Dropped rows with extreme values",

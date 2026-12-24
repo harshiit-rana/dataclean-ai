@@ -35,6 +35,14 @@ is false.
 """ + DATA_NOTICE
 
 
+def _for_prompt(issue: ColumnIssue) -> dict:
+    from app.services.sensitive_data import for_prompt
+
+    dumped = issue.model_dump()
+    dumped["description"], dumped["stats"] = for_prompt(dumped["description"], dumped["stats"])
+    return dumped
+
+
 def build_profiling_agent_messages(
     issues: list[ColumnIssue], goal_context: GoalContext | None
 ) -> list[BaseMessage]:
@@ -43,7 +51,8 @@ def build_profiling_agent_messages(
         if goal_context
         else '{"use_case": "unspecified", "critical_columns": []}'
     )
-    issues_block = json.dumps([i.model_dump() for i in issues])
+    # Values from columns that look personal are masked for the provider (#159); the issues themselves keep them.
+    issues_block = json.dumps([_for_prompt(i) for i in issues])
     human = (
         f"Goal context:\n{goal_block}\n\n"
         f"Detected issues:\n{file_data(issues_block)}\n\n"

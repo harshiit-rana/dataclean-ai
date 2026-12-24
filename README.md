@@ -123,6 +123,14 @@ applied, anything you type into the cleaning chat, and, for the model card, the 
 inputs. It does not receive the file or its rows. Training, evaluation and applying a model send nothing to it. If
 the data is sensitive, that is the line to judge by; see `docs/security/threat-model.md`.
 
+**Columns that look personal are found first, and their quoted values masked (#159).** Before any call to the
+provider, the app checks every column: email addresses, phone numbers, payment card numbers (Luhn-checked), IBANs
+(mod-97 checked), IP addresses and US social security numbers by their values; names, addresses, dates of birth and
+government ID numbers by the column's name. For an issue on such a column, the values its description and statistics
+quote are masked in the prompt (`ana@example.com` becomes `a**@e******.com`); the issue itself, the fix and the page
+keep the real values. The review page's privacy panel lists the columns found and exactly what is sent.
+`MASK_SENSITIVE_VALUES=false` turns the masking off. A column not flagged was only not matched by these checks.
+
 ## Project status
 
 The full loop works end to end:
@@ -145,6 +153,26 @@ The full loop works end to end:
 
 Your uploaded file is never modified. Cleaning writes a separate `cleaned.csv`, and there's
 a test asserting the original is byte-identical after a run.
+
+## Data health and column profiles
+
+**Data health (#157).** The review page opens with the file's health in four measured parts, each a plain share of
+cells or rows with its formula shown: completeness (filled cells), uniqueness (rows that are not an exact copy),
+validity (values that read as their column's type, for columns that have one) and consistency (text written the way
+its column usually writes it: no stray spaces, capital or format variants). The overall score is their unweighted
+mean and is never shown alone. Each part opens onto the columns that lower it, with counts. After cleaning, the clean
+page shows the same four beside the original file's.
+
+**Column profiles (#158).** Clicking a column shows it over the whole file, not the 100-row preview: what it seems to
+hold (an identifier, dates, money, percentages, categories, free text, or a personal kind such as emails), said as a
+guess with its reason; its commonest values with counts; for numbers the spread and a histogram; and whether its
+missing values sit together in one stretch of the file, which is often where it was cut or joined.
+
+**What happened to your file (#161).** Once cleaning has run, the clean page shows the steps in order from the
+original file to the cleaned one, with what each changed in rows, gaps and distinct values; an undone step is shown
+crossed out where it ran.
+
+All three are computed on the server from the file as it stands, with no call to the AI provider.
 
 ## Data retention
 

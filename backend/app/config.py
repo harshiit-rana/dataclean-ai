@@ -113,6 +113,10 @@ class Settings(BaseSettings):
     cookie_secure: Optional[bool] = None
     # Verification is offered by email but not needed to use the tool, unless this is true.
     require_email_verification: bool = False
+    # Values quoted in issue descriptions (a stray-space spelling, the largest outlier) are masked in the prompts sent
+    # to the AI provider when their column looks personal: emails, phones, card numbers, names (#159). The stored
+    # issues and the page keep the real values. Off only if the provider may see them.
+    mask_sensitive_values: bool = True
 
     # Email (Brevo or any SMTP relay). Blank host: no email is sent; in development the link is logged instead.
     smtp_host: str = ""

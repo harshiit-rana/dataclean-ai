@@ -13,6 +13,19 @@ Versions follow [semantic versioning](https://semver.org). The version is set in
   SMTP relay (Brevo tested by configuration only), an admin command for creating accounts and resetting passwords,
   and a way to move a project kept before accounts into an account with its old key.
 
+- **Data health** (#157): completeness, uniqueness, validity and consistency, each traceable to its columns, before
+  and after cleaning.
+- **Column profiles** (#158): one column over the whole file, with its suspected meaning, values, spread and gaps.
+- **Personal data found and masked in prompts** (#159), with a privacy panel saying what the AI provider is sent.
+- **Typos found and merged** (#160): a rare spelling a letter away from a much commoner one, merged into it; 127
+  typos repaired on the real-error benchmark's hospital file, one correct value damaged across all five.
+- **A timeline of the cleaning run** (#161) from the original file to the cleaned one.
+- **A weighted ensemble in every plain train** (#145): the candidates combined with weights chosen on their
+  out-of-fold predictions, kept only when it beats every simpler model by more than one standard error. On the
+  benchmark's development tasks the plain train's mean normalised score rose from 1.279 to 1.524 and its Brier score
+  fell from 0.200 to 0.183; better on six of the fourteen tasks, worse on none.
+- **Excel uploads** (#163): an .xlsx workbook is turned into CSV at upload, with the same limits.
+
 ### Changed
 
 - The per-session tokens of 1.0.0 are not used while accounts are on; `ACCOUNTS_REQUIRED=false` brings them back.

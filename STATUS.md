@@ -68,6 +68,26 @@ case, what the cleaned data should look like, which columns matter most, how agg
 type mismatches, inconsistent formats, stray whitespace, high cardinality. Ranked by relevance to your stated
 goal.
 
+**Data health (#157).** Four measured parts, each a plain share with its formula: completeness, uniqueness, validity
+(values that read as their column's number or date type; a column with no single type is said, not counted valid) and
+consistency (stray spaces, minority spellings, minority date formats). The overall score is their unweighted mean and
+is never shown alone; each part lists the columns behind it. Before and after on the clean page. `data_health.py`,
+`GET /api/quality/{id}`.
+
+**Column profiles (#158).** One column over the whole file: suspected meaning (identifier, date, time, yes/no, URL,
+money, percentage, number, category, free text, or a personal kind), said as a guess with its reason; top values;
+spread and histogram for numbers; and whether its gaps cluster in one stretch of rows. `column_profiles.py`,
+`GET /api/columns/{id}` and `/profile?column=`.
+
+**Personal data (#159).** Columns that look personal are found before any prompt (email, phone, card with Luhn, IBAN
+with mod-97, IP, US SSN by value; names, addresses, birth dates, IDs by header). Issues on them are tagged and both
+prompt builders mask the values they quote; the stored issue keeps them for the fix. A privacy panel on the review page
+lists the columns and what the provider is sent, from the server's settings. `sensitive_data.py`,
+`GET /api/privacy/{id}`, `MASK_SENSITIVE_VALUES`.
+
+**The run as a timeline (#161).** The clean page shows the applied steps in order, original to cleaned, with the
+change each made to rows, gaps and distinct values, built from the action log.
+
 **Suggestion cards.** One per issue, written by the LLM and streamed token by token. Found /
 Proposed action / Reasoning / Tradeoff. Goal-aware — a card for a churn model reads differently
 from the same issue in a reporting dataset.
@@ -94,6 +114,13 @@ merges only the spellings that differ in capitals, each into its commonest spell
 written; the cards recommend it, and `standardize_case` stays for a column of free words. Which spelling won is
 learned from the session's file and replayed on new files (so a new file's `Plus` becomes the `plus` the model was
 trained on), written into `clean.py` as a `replace` table, and shown on the Apply page.
+
+**Typos merged into the spelling they are typos of (#160).** A rare spelling (at most 3 times) one edit from one at
+least ten times commoner, both 6 letters or more with no digits (two edits only from 10 letters; lists compared item
+by item; a spelling equally close to two others left alone) is a finding of its own, fixed by `merge_typo_variants`,
+which replaces only those spellings, learned from the session's file and replayed as that table on new files and in
+`clean.py`. On the real-error benchmark it found and repaired 127 of hospital's typos (detection recall 0.18 to 0.43)
+and damaged one correct value in all five files (`Cortland` to `Portland`).
 
 **Times of day are not dates (#130).** pandas reads `7:16 a.m.` as 7:16 today, so a column of times parsed as dates:
 the profiler called it dates in mixed formats, and `standardize_dates` rewrote every value as today's date, erasing

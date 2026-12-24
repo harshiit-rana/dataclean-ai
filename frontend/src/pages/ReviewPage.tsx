@@ -9,6 +9,8 @@ import { SuggestionCardView } from "@/components/review/SuggestionCardView";
 import { useProfileStream } from "@/hooks/useProfileStream";
 import { reasonsForRejectedCards } from "@/lib/decisions";
 import { ApiError, fetchPreview } from "@/api/client";
+import { DataHealthCard } from "@/components/quality/DataHealthCard";
+import { PrivacyPanel } from "@/components/quality/PrivacyPanel";
 import type { ColumnIssue, PreviewResponse } from "@/api/types";
 
 /** Page 2, PRD US-04/US-06: shows the uploaded data as a table (click a column header to
@@ -100,6 +102,10 @@ export function ReviewPage() {
           Approve or reject each fix. Nothing changes in your data until you approve it.
         </p>
       </div>
+
+      {/* How healthy the file is before anything changes (#157). */}
+      {sessionId && <DataHealthCard sessionId={sessionId} />}
+      {sessionId && <PrivacyPanel sessionId={sessionId} />}
 
       <div className="flex items-center justify-between">
         <AgentStatusBar

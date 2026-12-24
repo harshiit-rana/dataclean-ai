@@ -128,6 +128,16 @@ Accepted: registration is open by default (anyone could sign up and spend the pr
 `ALLOW_REGISTRATION=false`); the guessing limit counts per API process; there is no second factor; whoever holds the
 mailbox can reset the password.
 
+### 6b. Personal data in prompts -- mitigated (#159)
+
+Issue descriptions quote a few real values (a stray-space spelling, the largest outlier), and those reach the AI
+provider. Columns are scanned before any call: values matching email, phone, payment card (Luhn), IBAN (mod-97), IP
+and US SSN patterns in at least 80% of a sample, and names, addresses, dates of birth and government IDs by header.
+Issues on flagged columns are tagged, and both prompt builders send masked copies of their descriptions and
+statistics; counts and shares stay. The stored issue keeps the real values, because the fix needs them. Accepted:
+pattern and header checks miss personal data written in other forms (a name column called `contact`, an address in
+free text), and the cleaning chat sends what the user types as it is. `MASK_SENSITIVE_VALUES=false` turns it off.
+
 ### 7. Exported files -- mitigated
 
 The training, cleaning and prediction scripts are generated from the registry and `repr()`-quoted values, and CI

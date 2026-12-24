@@ -492,3 +492,87 @@ export async function submitGoalContext(
   });
   return handleResponse<GoalContextResponse>(response);
 }
+
+// --- Data health (#157) ---------------------------------------------------------------------
+
+export interface HealthDimension {
+  key: "completeness" | "uniqueness" | "validity" | "consistency";
+  label: string;
+  score: number | null;
+  formula: string;
+  passing: number;
+  checked: number;
+  failing: number;
+  columns: { column: string; failing: number; checked: number }[];
+  note: string | null;
+}
+
+export interface HealthReport {
+  rows: number;
+  columns: number;
+  score: number | null;
+  score_formula: string;
+  dimensions: HealthDimension[];
+}
+
+export interface QualityResponse {
+  session_id: string;
+  current: HealthReport;
+  /** The original file's report, once cleaning has run; null before. */
+  original: HealthReport | null;
+}
+
+export async function fetchQuality(sessionId: string): Promise<QualityResponse> {
+  return handleResponse<QualityResponse>(await sessionFetch(sessionId, `/api/quality/${sessionId}`));
+}
+
+// --- Privacy (#159) -------------------------------------------------------------------------
+
+export interface SensitiveColumn {
+  column: string;
+  kind: string;
+  label: string;
+  basis: "values" | "header";
+  share: number | null;
+  example: string | null;
+}
+
+export interface PrivacyResponse {
+  session_id: string;
+  sensitive_columns: SensitiveColumn[];
+  masking: boolean;
+  provider: string;
+  sent_to_provider: string[];
+  never_sent: string[];
+}
+
+export async function fetchPrivacy(sessionId: string): Promise<PrivacyResponse> {
+  return handleResponse<PrivacyResponse>(await sessionFetch(sessionId, `/api/privacy/${sessionId}`));
+}
+
+// --- Column profiles (#158) -----------------------------------------------------------------
+
+export interface ColumnProfile {
+  column: string;
+  dtype: string;
+  meaning: string;
+  meaning_label: string;
+  meaning_basis: string;
+  rows: number;
+  filled: number;
+  missing: number;
+  distinct: number;
+  top_values: { value: string; count: number }[];
+  other_values: number;
+  numbers?: { min: number | null; p25: number | null; median: number | null; p75: number | null; max: number | null; mean: number | null; std: number | null };
+  histogram?: { from: number | null; to: number | null; count: number }[];
+  lengths?: { min: number; median: number; max: number };
+  gaps_by_position?: { from_row: number; to_row: number; missing: number; rows: number }[];
+  gaps_clustered?: boolean;
+}
+
+export async function fetchColumnProfile(sessionId: string, column: string): Promise<ColumnProfile> {
+  return handleResponse<ColumnProfile>(
+    await sessionFetch(sessionId, `/api/columns/${sessionId}/profile?column=${encodeURIComponent(column)}`)
+  );
+}

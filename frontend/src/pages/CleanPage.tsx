@@ -1,4 +1,6 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { CleaningPipeline } from "@/components/clean/CleaningPipeline";
+import { DataHealthCard } from "@/components/quality/DataHealthCard";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { START_PATH } from "@/lib/routes";
 import { buttonClasses } from "@/components/ui/button";
@@ -136,6 +138,9 @@ export function CleanPage() {
       {run.status === "error" && <p role="alert" className="text-sm text-destructive">{run.error}</p>}
 
       {/* Live progress while the run streams, then the persisted log with undo controls. */}
+      {/* The run as one sequence, original to cleaned (#161); undo stays on the list below it. */}
+      {actionLog !== null && <CleaningPipeline actions={actionLog} />}
+
       {actionLog === null ? (
         <ActionLog actions={run.actions} status={run.status} />
       ) : (
@@ -153,6 +158,9 @@ export function CleanPage() {
           onRulesChanged={() => setReadinessKey((key) => key + 1)}
         />
       )}
+
+      {/* Before and after, measured the same way (#157); refreshed with the readiness verdict after an undo or edit. */}
+      {finished && sessionId && <DataHealthCard sessionId={sessionId} refreshKey={readinessKey} />}
 
       {finished && sessionId && (
         <ReadinessPanel sessionId={sessionId} refreshKey={readinessKey} canKeepCleaning />

@@ -97,7 +97,9 @@ describe("CleanPage after a reload", () => {
   it("brings back the applied fixes so they can still be undone", async () => {
     fetchActionLog.mockResolvedValue({ actions: [entry()] });
     renderReloaded();
-    expect(await screen.findByText(/customer_age/)).toBeInTheDocument();
+    // The Undo button, not the column name: the timeline above the list names the column too (#161).
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(screen.getAllByText(/customer_age/).length).toBeGreaterThan(0);
   });
 
   it("still sends a genuinely fresh session back to the review step", async () => {
