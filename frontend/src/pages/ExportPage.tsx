@@ -4,6 +4,7 @@ import { START_PATH } from "@/lib/routes";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { buttonClasses } from "@/components/ui/button";
+import { ContractCard } from "@/components/contract/ContractCard";
 import { DownloadButton } from "@/components/ui/download-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ReadinessPanel } from "@/components/readiness/ReadinessPanel";
@@ -91,6 +92,7 @@ export function ExportPage() {
         </Link>
       </div>
       <ExportCheck sessionId={sessionId!} />
+      <ContractCard sessionId={sessionId!} />
       <p className="text-xs text-muted-foreground">
         In the CSV downloads, a text cell that begins with =, +, -, @ or a tab is written with a
         leading &apos; so a spreadsheet opens it as text instead of running it as a formula. The

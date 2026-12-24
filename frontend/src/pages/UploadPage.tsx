@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileDropzone } from "@/components/upload/FileDropzone";
+import { SampleFiles } from "@/components/upload/SampleFiles";
 import { GoalForm } from "@/components/upload/GoalForm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { KeptProjects } from "@/components/project/KeptProjects";
@@ -68,6 +69,7 @@ export function UploadPage() {
         </CardHeader>
         <CardContent>
           <FileDropzone onFileSelected={handleFileSelected} selectedFile={file} />
+          {!upload && <SampleFiles onFile={handleFileSelected} disabled={uploading} />}
           {uploading && (
             <p role="status" className="mt-2 text-xs text-muted-foreground">Reading your file...</p>
           )}

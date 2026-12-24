@@ -576,3 +576,67 @@ export async function fetchColumnProfile(sessionId: string, column: string): Pro
     await sessionFetch(sessionId, `/api/columns/${sessionId}/profile?column=${encodeURIComponent(column)}`)
   );
 }
+
+// --- Data contracts (#162) ------------------------------------------------------------------
+
+export interface ContractColumn {
+  name: string;
+  type: "number" | "date" | "text" | "boolean" | "empty";
+  required: boolean;
+  missing_share: number;
+  unique: boolean;
+  minimum?: number;
+  maximum?: number;
+  earliest?: string;
+  latest?: string;
+  allowed?: string[];
+}
+
+export interface DataContract {
+  version: number;
+  name: string;
+  source: string;
+  created_at: string;
+  reference_rows: number;
+  columns: ContractColumn[];
+  rules: Record<string, unknown>[];
+}
+
+export interface ContractLine {
+  expectation: string;
+  column: string | null;
+  status: "pass" | "fail" | "warn" | "not_checked";
+  severity: "fail" | "warn";
+  detail: string;
+  rows: number;
+  example_rows: number[];
+}
+
+export interface ContractReport {
+  session_id: string;
+  file_name: string;
+  passed: boolean;
+  counts: Record<"pass" | "fail" | "warn" | "not_checked", number>;
+  rows: number;
+  reference_rows: number;
+  new_columns: string[];
+  lines: ContractLine[];
+}
+
+export async function fetchContract(sessionId: string): Promise<DataContract | null> {
+  const response = await sessionFetch(sessionId, `/api/contract/${sessionId}`);
+  if (response.status === 404) return null;
+  return handleResponse<DataContract>(response);
+}
+
+export async function saveContract(sessionId: string): Promise<DataContract> {
+  return handleResponse<DataContract>(await sessionFetch(sessionId, `/api/contract/${sessionId}`, { method: "POST" }));
+}
+
+export async function checkContract(sessionId: string, file: File): Promise<ContractReport> {
+  const form = new FormData();
+  form.append("file", file);
+  return handleResponse<ContractReport>(
+    await sessionFetch(sessionId, `/api/contract/${sessionId}/check`, { method: "POST", body: form })
+  );
+}

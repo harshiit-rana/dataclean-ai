@@ -172,7 +172,14 @@ missing values sit together in one stretch of the file, which is often where it 
 original file to the cleaned one, with what each changed in rows, gaps and distinct values; an undone step is shown
 crossed out where it ran.
 
-All three are computed on the server from the file as it stands, with no call to the AI provider.
+**Data contracts (#162).** On the export page, save a contract from the session's file: each column's type, whether it
+may be blank and how often it was, its range, the values of a column with few categories, whether it was unique, and
+your approved business rules. Check next month's file against it (CSV or Excel): one line per expectation, **failed**
+for what the file breaks outright (a missing column, a wrong type, a blank where there were none, a repeated id, a
+broken rule) and **changed** for what moved but may be fine (a number outside the range seen, a new category, more
+blanks), each with the spreadsheet row numbers of the first few rows. The contract downloads as plain JSON.
+
+All of these are computed on the server from the file as it stands, with no call to the AI provider.
 
 ## Data retention
 

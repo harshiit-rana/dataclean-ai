@@ -85,6 +85,11 @@ prompt builders mask the values they quote; the stored issue keeps them for the 
 lists the columns and what the provider is sent, from the server's settings. `sensitive_data.py`,
 `GET /api/privacy/{id}`, `MASK_SENSITIVE_VALUES`.
 
+**Data contracts (#162).** `contracts.py`, `routes_contracts.py`: a contract built from the session's file as it
+stands (types, blanks, ranges, dates, allowed values up to 50, uniqueness, the approved business rules), saved as
+`contract.json` in the session folder; a new CSV or .xlsx checked against it line by line, failed (breaks outright) or
+changed (moved, may be fine), with counts and spreadsheet row numbers. Card on the export page; JSON download.
+
 **The run as a timeline (#161).** The clean page shows the applied steps in order, original to cleaned, with the
 change each made to rows, gaps and distinct values, built from the action log.
 
