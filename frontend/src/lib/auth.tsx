@@ -81,7 +81,7 @@ export function useAuth(): AuthState {
 
 /** Where to go after signing in. Only a path on this site: `//evil.example` or `https://...` in the address would
  * otherwise send someone who just typed their password to another site. */
-export function safeNext(next: string | null | undefined, fallback = "/start"): string {
+export function safeNext(next: string | null | undefined, fallback = "/app"): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
   return next;
 }

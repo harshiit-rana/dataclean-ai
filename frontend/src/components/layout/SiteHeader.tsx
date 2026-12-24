@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Logo } from "@/components/layout/Logo";
-import { START_PATH } from "@/lib/routes";
+import { DASHBOARD_PATH, START_PATH } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { useOptionalAuth } from "@/lib/auth";
 import { UserMenu } from "@/components/layout/UserMenu";
@@ -59,7 +59,7 @@ export function SiteHeader() {
             </Link>
           )}
           <Link
-            to={START_PATH}
+            to={signedIn ? DASHBOARD_PATH : START_PATH}
             className={cn(buttonClasses("default", "sm"), "ml-1 rounded-full px-4")}
           >
             {onLanding ? "Open the app" : "New session"}

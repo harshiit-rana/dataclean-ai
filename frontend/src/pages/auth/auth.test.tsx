@@ -62,11 +62,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe("safeNext", () => {
   it.each([
     ["/review/abc", "/review/abc"],
-    ["//evil.example", "/start"],
-    ["/\\evil.example", "/start"],
-    ["https://evil.example", "/start"],
-    ["javascript:alert(1)", "/start"],
-    [null, "/start"],
+    ["//evil.example", "/app"],
+    ["/\\evil.example", "/app"],
+    ["https://evil.example", "/app"],
+    ["javascript:alert(1)", "/app"],
+    [null, "/app"],
   ])("%s -> %s", (input, expected) => {
     expect(safeNext(input)).toBe(expected);
   });
@@ -112,7 +112,7 @@ describe("signing in", () => {
     fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "ana@example.test" } });
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "correct horse battery" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/start"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/app"));
   });
 
   it("shows the server's message when the password is wrong", async () => {
