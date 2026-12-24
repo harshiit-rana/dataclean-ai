@@ -68,6 +68,9 @@ def encode(value: Any) -> Any:
     from dataclasses import fields, is_dataclass
 
     value = _plain(value)
+    if hasattr(value, "tolist") and getattr(value, "shape", None) not in (None, ()):
+        # Out-of-fold predictions (#145) ride in a SearchResult; numbers and labels round-trip as lists.
+        return {"__array__": encode(value.tolist())}
     if is_dataclass(value) and not isinstance(value, type):
         return {"__dataclass__": type(value).__name__,
                 "fields": {f.name: encode(getattr(value, f.name)) for f in fields(value)}}
@@ -90,8 +93,16 @@ def decode(value: Any) -> Any:
             return tuple(decode(v) for v in value["__tuple__"])
         if "__dict__" in value:
             return {decode(k): decode(v) for k, v in value["__dict__"]}
+        if "__array__" in value:
+            import numpy as np
+
+            return np.asarray(decode(value["__array__"]))
         if value.get("__dataclass__") == "SearchResult":
             return tuning.SearchResult(**{k: decode(v) for k, v in value["fields"].items()})
+        if value.get("__dataclass__") == "FoldPredictions":
+            from app.services.ensembling import FoldPredictions
+
+            return FoldPredictions(**{k: decode(v) for k, v in value["fields"].items()})
         raise ValueError(f"Unknown journal entry {sorted(value)}")
     return value
 

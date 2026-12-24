@@ -267,6 +267,7 @@ def run_dataclean_train(train: pd.DataFrame, test: pd.DataFrame, target: str, ki
 def run_dataclean_improve(train: pd.DataFrame, test: pd.DataFrame, target: str, kind: str, budget: float) -> Prediction:
     """The loop, then the rebuild exactly as routes_model makes it: the winner's settings, without the inputs the
     loop removed, with the derived inputs it settled on."""
+    _ensemble_switch()
     task = "regression" if kind == "regression" else "classification"
     found = improvement.improve(
         train, target_column=target, task=task, budget=IMPROVE_BUDGET, time_limit_seconds=budget,

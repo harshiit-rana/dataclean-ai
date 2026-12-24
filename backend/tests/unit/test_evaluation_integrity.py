@@ -516,15 +516,18 @@ class TestTheImprovementLoop:
         assert searched  # the strategy ran, so there were rungs to protect
 
     def test_whether_the_models_are_averaged_never_depends_on_the_test_answers(self, learnable, flipped_test_answers):
-        """The seventh round averages the incumbent with the strongest runner-up and checks the average on the
-        training folds and on fresh ones. Flip every held-out answer: the members, the scores and whether the
-        average was kept must not move."""
+        """The combining round weighs every family, with its searched settings, on out-of-fold predictions and
+        checks a combination on the training folds and on fresh ones (#145). Flip every held-out answer: the members,
+        their weights, the scores and whether the combination was kept must not move."""
         honest = self._improve(learnable)
         flipped_test_answers()
         rigged = self._improve(learnable)
 
-        averaged = next(r for r in honest["rounds"] if r["name"] == "ensemble")
-        assert averaged["detail"]["members"]  # the round ran
+        combined = next(r for r in honest["rounds"] if r["name"] == "ensemble")
+        # The round ran. A combination can put all its weight on one model, and then there is none to list.
+        assert combined["what_it_tried"].startswith("Combined")
+        rigged_round = next(r for r in rigged["rounds"] if r["name"] == "ensemble")
+        assert rigged_round["detail"] == combined["detail"]
         assert self._decisions(rigged) == self._decisions(honest)
         assert rigged["test_metrics"] != honest["test_metrics"]
 

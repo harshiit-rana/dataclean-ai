@@ -303,6 +303,27 @@ ozone-level-8hr (0.955 → 0.957), steel-plates-fault (log loss 0.597 → 0.461)
 fits of the final ensemble's members on the training rows when it is kept; the out-of-fold predictions come from the
 fits model choice already made.
 
+## The improvement loop and the weighted ensemble (25 December 2026)
+
+Measuring a search portfolio (#147: three proven settings per model tried before random draws) found two things.
+The portfolio changed nothing, to four decimals on every development task, and was dropped: the loop's keep-rule
+(#131) seldom lets a search winner replace its starting model, so better first draws had nothing to change. And the
+loop was below the plain train, normalised mean 1.448 against 1.524, because only the plain train weighed the
+weighted ensemble (#145). The loop now weighs it in its first round, the same way, and its combining round (which
+averaged the two strongest models equally, and ran last, so a time limit usually cut it) combines every family with
+the settings its search found, weighted on out-of-fold predictions, right after the settings rounds.
+
+| Improvement loop, development tasks, 60 s, 2 folds | Normalised mean | Median | Brier (classes) |
+|---|---:|---:|---:|
+| before | 1.448 | 1.038 | 0.1956 |
+| after | 1.522 | 1.056 | 0.1850 |
+| plain train, for reference | 1.525 | 1.056 | 0.1819 |
+
+Better on Australian, kc1, eucalyptus, cmc and abalone, the same on eight, worse on vehicle (log loss 0.404 to
+0.438): on one fold the loop replaced the ensemble with a tuned logistic regression that held on fresh folds and did
+worse on the test rows, a keep-rule decision rather than the combining. The app runs the loop without a time limit
+unless one is asked for, so every round runs there.
+
 ## Probabilities corrected with a temperature (#146, 24 December 2026)
 
 When nothing was asked for, the plain train now checks whether one temperature (dividing the chosen model's

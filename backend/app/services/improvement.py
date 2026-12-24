@@ -596,6 +596,7 @@ def improve(
     # moves onto cross-validation here.
     family_scores: dict[str, float] = {}
     scored: dict[str, dict] = {}
+    out_of_fold: dict[str, list] = {}
     unscored_for_time: list[str] = []
     for name in candidates:
         # At least one family is always scored: without it there is nothing to improve.
@@ -603,7 +604,7 @@ def improve(
             unscored_for_time.append(name)
             continue
         result = score_config(
-            build_for(name), X_train, y_train, task, groups=train_groups, ordered=ordered
+            build_for(name), X_train, y_train, task, groups=train_groups, ordered=ordered, keep_predictions=True,
         )
         if result is None:
             continue
@@ -613,10 +614,19 @@ def improve(
             "std": result.std,
             # Folds of one partition, as in train_candidates: repeats are not more independent folds.
             "folds": result.fits // max(result.repeats, 1),
+            "repeats": result.repeats,
+            "fold_scores": list(result.fold_scores),
         }
+        out_of_fold[name] = list(result.predictions)
 
     if not scored:
         raise modeling.ModelingError("None of the models could be scored on this data.")
+    # The weighted ensemble the plain train weighs too (#145), from the same out-of-fold predictions: without it the
+    # loop started from a weaker model than a plain train picks, and a search could end below one (1.448 against
+    # 1.524 on the development tasks).
+    ensemble = modeling._weighted_ensemble(out_of_fold, scored, y_train, task)
+    if ensemble is not None:
+        scored[ensemble["model"]] = ensemble["scores"]
     # The same rule the plain train uses, so a search and a train cannot start from different
     # models on the same evidence: the simplest family within one standard error of the best.
     pick = modeling.one_standard_error_choice(scored)
@@ -624,6 +634,12 @@ def improve(
     best_score, best_std = scored[best_name]["score"], scored[best_name]["std"]
 
     best_params: dict = {}
+    if ensemble is not None and best_name == ensemble["model"]:
+        best_params = {
+            "members": [{"model": m["model"], "params": {}} for m in ensemble["members"]],
+            "weights": [m["weight"] for m in ensemble["members"]],
+            **({"voting": "soft"} if task == "classification" else {}),
+        }
     emit(
         Round(
             name="baseline",
@@ -859,6 +875,142 @@ def improve(
                 )
             )
 
+        if _goal_met(best_score, goal, metric):
+            stopped_because = "goal_reached"
+
+    # --- Round 3b: the models combined, with weights ------------------------------------
+    #
+    # Straight after the settings are searched, before the inputs: the feature rounds left no time for it at the end
+    # (on vehicle it never ran at a 120-second limit), and they work on whichever model is best, combined or not.
+    #
+    # Two models that make different mistakes can average to fewer than either. Average the incumbent with the
+    # strongest runner-up, each with the settings its search found, and keep the average only if it beats the
+    # incumbent by more than the folds disagree *and* holds on fresh folds, clear of chance. It is one candidate,
+    # but a model built from the winners is still a winner's score, so it is checked the same way.
+    ensemble_name = modeling.ENSEMBLE_FOR_TASK.get(task)
+    runner_ups = [n for n in sorted(family_scores, key=lambda n: -family_scores[n]) if n != best_name]
+    if not stopped_because and out_of_time():
+        stopped_because = "time_limit"
+    if (
+        stopped_because == "time_limit"
+        and "ensemble" not in skipped_for_time
+        and ensemble_name and runner_ups
+    ):
+        skip_for_time("ensemble", "The strongest models, combined", "Combined the models with weights.")
+    if not stopped_because and ensemble_name and runner_ups:
+        starting("ensemble", "Combining the models, each with the settings its search found.")
+
+        def readable(params: dict) -> dict:
+            return {k.replace("model__", ""): v for k, v in (params or {}).items()}
+
+        # Every family with the settings its search found (#145): a weighted ensemble of the tuned models, chosen on
+        # their out-of-fold predictions and scored with each fold's weights chosen without it. Not just the two
+        # strongest averaged: on vehicle a tuned logistic regression that missed its own confirmation was the
+        # member worth most.
+        tuned = {
+            name: (best_params if name == best_name else searched_settings.get(name, {}))
+            for name in family_scores if not modeling.MODELS[name].ensemble
+        }
+        out_of_fold_tuned: dict[str, list] = {}
+        tuned_scores: dict[str, dict] = {}
+        for name, params in tuned.items():
+            if out_of_time():
+                break
+            found_oof = score_config(
+                build_for(name, params), X_train, y_train, task, groups=train_groups, ordered=ordered,
+                keep_predictions=True,
+            )
+            if found_oof is not None:
+                out_of_fold_tuned[name] = list(found_oof.predictions)
+                tuned_scores[name] = {"score": found_oof.score, "std": found_oof.std,
+                                      "folds": found_oof.fits // max(found_oof.repeats, 1), "repeats": found_oof.repeats}
+        combined = modeling._weighted_ensemble(out_of_fold_tuned, tuned_scores, y_train, task)
+        settings = {}
+        scored = None
+        label = "the models"
+        if combined is not None:
+            settings = {
+                "members": [{"model": m["model"], "params": readable(tuned.get(m["model"], {}))} for m in combined["members"]],
+                "weights": [m["weight"] for m in combined["members"]],
+                **({"voting": "soft"} if task == "classification" else {}),
+            }
+            label = ", ".join(
+                f"{modeling.MODELS[m['model']].label.lower()} {round(100 * m['weight'])}%" for m in combined["members"]
+            )
+            scored = tuning.SearchResult(
+                params={}, score=combined["scores"]["score"], std=combined["scores"]["std"],
+                metric=tuning.scoring_for(task, y_train), fits=len(combined["scores"]["fold_scores"]),
+                fold_scores=tuple(combined["scores"]["fold_scores"]),
+            )
+        what = (f"Combined {label}, each with the settings its search found, weighted on predictions for rows each "
+                f"had not been fitted on, and scored it on the training folds.")
+        check: dict | None = None
+        accepted = scored is not None and _is_real_gain(scored.score, best_score, scored.std)
+        if accepted:
+            if out_of_time():
+                cut_short = True
+                accepted = False
+                check = {"status": "skipped_for_time"}
+            else:
+                fresh = dict(groups=train_groups, ordered=ordered, confirmation=True)
+                averaged = score_config(build_for(ensemble_name, settings), X_train, y_train, task, **fresh)
+                single = score_config(build_for(best_name, best_params), X_train, y_train, task, **fresh)
+                if averaged is None or single is None:
+                    accepted, check = False, {"status": "unavailable"}
+                else:
+                    beats = _is_real_gain(averaged.score, single.score, averaged.std)
+                    clear = clear_of_chance(averaged.score, averaged.std, metric, y_train)
+                    accepted = beats and clear
+                    check = {
+                        "status": "confirmed" if accepted else "at_chance" if beats else "not_confirmed",
+                        "search_score": scored.score,
+                        "confirmation_score": averaged.score,
+                        "confirmation_std": averaged.std,
+                        "incumbent_confirmation_score": single.score,
+                        "chance": chance_level(metric, y_train),
+                    }
+        detail = {"members": settings.get("members", []), "weights": settings.get("weights", []), **({"confirmation": check} if check else {})}
+        if accepted:
+            gain = round(scored.score - best_score, 4)
+            best_name, best_params = ensemble_name, settings
+            best_score, best_std = scored.score, scored.std
+            emit(
+                Round(
+                    name="ensemble",
+                    label="The strongest models, combined",
+                    what_it_tried=what,
+                    score=scored.score,
+                    std=scored.std,
+                    gain=gain,
+                    accepted=True,
+                    outcome=f"Combining {label} beats the model alone: {up(gain)}, and it "
+                    f"held on fresh folds. It is the model now.",
+                    detail=detail,
+                )
+            )
+        else:
+            emit(
+                Round(
+                    name="ensemble",
+                    label="The strongest models, combined",
+                    what_it_tried=what,
+                    score=None if scored is None else scored.score,
+                    std=None if scored is None else scored.std,
+                    gain=None if scored is None else round(scored.score - best_score, 4),
+                    accepted=False,
+                    outcome=(
+                        f"No combination of the models could be scored, so {modeling.MODELS[best_name].label.lower()} stayed."
+                        if scored is None
+                        else not_confirmed_outcome(
+                            check, "The combination looked better", f"{modeling.MODELS[best_name].label.lower()} stayed"
+                        )
+                        if check is not None
+                        else f"The combination did not beat {modeling.MODELS[best_name].label.lower()} by more than the "
+                        f"folds disagree, so it stayed."
+                    ),
+                    detail=detail,
+                )
+            )
         if _goal_met(best_score, goal, metric):
             stopped_because = "goal_reached"
 
@@ -1236,109 +1388,6 @@ def improve(
                         "were left as they were."
                     ),
                     detail={"tried": len(tried_interactions)},
-                )
-            )
-        if _goal_met(best_score, goal, metric):
-            stopped_because = "goal_reached"
-
-    # --- Round 7: the strongest models averaged ------------------------------------------
-    #
-    # Two models that make different mistakes can average to fewer than either. Average the incumbent with the
-    # strongest runner-up, each with the settings its search found, and keep the average only if it beats the
-    # incumbent by more than the folds disagree *and* holds on fresh folds, clear of chance. It is one candidate,
-    # but a model built from the winners is still a winner's score, so it is checked the same way.
-    ensemble_name = modeling.ENSEMBLE_FOR_TASK.get(task)
-    runner_ups = [n for n in sorted(family_scores, key=lambda n: -family_scores[n]) if n != best_name]
-    if not stopped_because and out_of_time():
-        stopped_because = "time_limit"
-    if (
-        stopped_because == "time_limit"
-        and "ensemble" not in skipped_for_time
-        and ensemble_name and runner_ups and best_name != ensemble_name
-    ):
-        skip_for_time("ensemble", "The strongest models, averaged", "Averaged the two strongest models.")
-    if not stopped_because and ensemble_name and runner_ups and best_name != ensemble_name:
-        starting("ensemble", "Averaging the two strongest models.")
-        partner = runner_ups[0]
-
-        def readable(params: dict) -> dict:
-            return {k.replace("model__", ""): v for k, v in (params or {}).items()}
-
-        members = [
-            {"model": best_name, "params": readable(best_params)},
-            {"model": partner, "params": readable(searched_settings.get(partner, {}))},
-        ]
-        settings = {"members": members}
-        label = f"{modeling.MODELS[best_name].label} and {modeling.MODELS[partner].label.lower()}"
-        what = f"Averaged {label}, each with the settings its search found, and scored it on the training folds."
-        scored = score_config(
-            build_for(ensemble_name, settings), X_train, y_train, task, groups=train_groups, ordered=ordered,
-        )
-        check: dict | None = None
-        accepted = scored is not None and _is_real_gain(scored.score, best_score, scored.std)
-        if accepted:
-            if out_of_time():
-                cut_short = True
-                accepted = False
-                check = {"status": "skipped_for_time"}
-            else:
-                fresh = dict(groups=train_groups, ordered=ordered, confirmation=True)
-                averaged = score_config(build_for(ensemble_name, settings), X_train, y_train, task, **fresh)
-                single = score_config(build_for(best_name, best_params), X_train, y_train, task, **fresh)
-                if averaged is None or single is None:
-                    accepted, check = False, {"status": "unavailable"}
-                else:
-                    beats = _is_real_gain(averaged.score, single.score, averaged.std)
-                    clear = clear_of_chance(averaged.score, averaged.std, metric, y_train)
-                    accepted = beats and clear
-                    check = {
-                        "status": "confirmed" if accepted else "at_chance" if beats else "not_confirmed",
-                        "search_score": scored.score,
-                        "confirmation_score": averaged.score,
-                        "confirmation_std": averaged.std,
-                        "incumbent_confirmation_score": single.score,
-                        "chance": chance_level(metric, y_train),
-                    }
-        detail = {"members": members, **({"confirmation": check} if check else {})}
-        if accepted:
-            gain = round(scored.score - best_score, 4)
-            best_name, best_params = ensemble_name, settings
-            best_score, best_std = scored.score, scored.std
-            emit(
-                Round(
-                    name="ensemble",
-                    label="The strongest models, averaged",
-                    what_it_tried=what,
-                    score=scored.score,
-                    std=scored.std,
-                    gain=gain,
-                    accepted=True,
-                    outcome=f"The average of {label} beats either alone: {up(gain)}, and it "
-                    f"held on fresh folds. It is the model now.",
-                    detail=detail,
-                )
-            )
-        else:
-            emit(
-                Round(
-                    name="ensemble",
-                    label="The strongest models, averaged",
-                    what_it_tried=what,
-                    score=None if scored is None else scored.score,
-                    std=None if scored is None else scored.std,
-                    gain=None if scored is None else round(scored.score - best_score, 4),
-                    accepted=False,
-                    outcome=(
-                        f"The average could not be scored, so {modeling.MODELS[best_name].label.lower()} stayed."
-                        if scored is None
-                        else not_confirmed_outcome(
-                            check, "The average looked better", f"{modeling.MODELS[best_name].label.lower()} stayed"
-                        )
-                        if check is not None
-                        else f"The average did not beat {modeling.MODELS[best_name].label.lower()} by more than the "
-                        f"folds disagree, so the single model stayed."
-                    ),
-                    detail=detail,
                 )
             )
         if _goal_met(best_score, goal, metric):

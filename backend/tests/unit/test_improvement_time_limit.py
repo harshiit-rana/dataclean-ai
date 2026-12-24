@@ -40,6 +40,15 @@ def clock(monkeypatch):
         return real(*args, **kwargs)
 
     monkeypatch.setattr(sklearn_selection, "cross_val_score", slow)
+    # Scoring that keeps its out-of-fold predictions (#145) fits the same folds without cross_val_score; it costs the
+    # same simulated time.
+    real_with_predictions = tuning._scores_and_predictions
+
+    def slow_with_predictions(*args, **kwargs):
+        fake.now += SECONDS_PER_SCORE
+        return real_with_predictions(*args, **kwargs)
+
+    monkeypatch.setattr(tuning, "_scores_and_predictions", slow_with_predictions)
     return fake
 
 
@@ -67,14 +76,14 @@ class TestWhenTheLimitBites:
     def test_a_search_cut_short_says_how_far_it_got_and_the_later_rounds_are_skipped(self, clock):
         found = improve(time_limit_seconds=25)
         assert found["stopped_because"] == "time_limit" and found["time_limit_seconds"] == 25
-        assert names(found) == ["baseline", "hyperparameters", "other_models", "derived_features", "interactions", "ensemble"]
+        assert names(found) == ["baseline", "hyperparameters", "other_models", "ensemble", "derived_features", "interactions"]
         settings = next(r for r in found["rounds"] if r["name"] == "hyperparameters")
         assert settings["detail"]["stopped_for_time"] is True and settings["detail"]["tried"] < settings["detail"]["planned"]
         assert "The time limit stopped it after" in settings["what_it_tried"]
         for skipped in found["rounds"][2:]:
             assert skipped["detail"] == {"skipped": "time_limit"} and skipped["accepted"] is False
             assert skipped["outcome"] == "Not run: the 25-second time limit was reached first."
-        assert found["skipped_for_time"] == ["other_models", "derived_features", "interactions", "ensemble"]
+        assert found["skipped_for_time"] == ["other_models", "ensemble", "derived_features", "interactions"]
 
     def test_a_limit_gone_before_the_second_round_skips_every_search_round(self, clock):
         found = improve(time_limit_seconds=1)

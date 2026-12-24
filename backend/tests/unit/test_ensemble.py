@@ -124,26 +124,42 @@ class TestTrainedAndExported:
 
 
 class Controlled:
-    """Makes the average score better (or not) than the single model, so the decision is the only thing tested."""
+    """Makes the combination score better (or not) than the single model, so the decision is the only thing tested.
+
+    The round's search score is the weighted ensemble's out-of-fold score (#145), so `modeling._weighted_ensemble` is
+    what is steered: none at the starting point (round 1), so the loop starts from a single model as these tests
+    assume, and a good or a bad one in the combining round. The fresh-fold confirmation still scores the built
+    ensemble through `score_config`."""
 
     def __init__(self, monkeypatch, better: bool, fresh_better: bool | None = None, fresh: float = 0.9,
                  single_fresh: float = 0.70):
         real = tuning.score_config
         self.ensemble_calls: list[dict] = []
+        calls = {"n": 0}
+
+        def fake_ensemble(out_of_fold, scores, y, task):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return None  # the starting point stays a single model
+            name = modeling.ENSEMBLE_FOR_TASK[task]
+            score = 0.99 if better else 0.01
+            return {"model": name, "members": [{"model": LR, "weight": 0.5}, {"model": RF, "weight": 0.5}],
+                    "scores": {"score": score, "std": 0.001, "folds": 5, "repeats": 1, "fold_scores": [score] * 5}}
 
         def score(build, X, y, task, **kwargs):
             model = build().named_steps["model"]
+            if kwargs.get("keep_predictions"):
+                self.ensemble_calls.append(kwargs)  # the scoring the combination is chosen on
             if type(model).__name__.startswith("Voting"):
                 self.ensemble_calls.append(kwargs)
-                if kwargs.get("confirmation"):
-                    good = better if fresh_better is None else fresh_better
-                    return SearchResult(params={}, score=fresh if good else 0.70, std=0.01, metric="roc_auc", fits=5)
-                return SearchResult(params={}, score=0.99 if better else 0.01, std=0.001, metric="roc_auc", fits=5)
+                good = better if fresh_better is None else fresh_better
+                return SearchResult(params={}, score=fresh if good else 0.70, std=0.01, metric="roc_auc", fits=5)
             if kwargs.get("confirmation"):
                 return SearchResult(params={}, score=single_fresh, std=0.01, metric="roc_auc", fits=5)
             return real(build, X, y, task, **kwargs)
 
         monkeypatch.setattr(tuning, "score_config", score)
+        monkeypatch.setattr(modeling, "_weighted_ensemble", fake_ensemble)
 
 
 def improve(df=None, models=(LR, RF), **kwargs):
@@ -176,7 +192,7 @@ class TestTheRound:
         found = improve()
         round_ = ensemble_round(found)
         assert round_["accepted"] is False and found["best"]["model"] != VOTE
-        assert "the single model stayed" in round_["outcome"]
+        assert "by more than the folds disagree" in round_["outcome"]
 
     def test_an_average_that_does_not_hold_on_fresh_folds_is_refused(self, monkeypatch):
         Controlled(monkeypatch, better=True, fresh_better=False)
@@ -212,11 +228,12 @@ class TestTheRound:
         )
         assert controlled.ensemble_calls and all(call.get("ordered") for call in controlled.ensemble_calls)
 
-    def test_on_real_data_the_round_runs_and_says_what_it_averaged(self):
+    def test_on_real_data_the_round_runs_and_says_what_it_combined(self):
         round_ = ensemble_round(improve())
         assert round_ is not None
-        assert {m["model"] for m in round_["detail"]["members"]} == {LR, RF}
-        assert "Averaged" in round_["what_it_tried"]
+        # Weighted on out-of-fold predictions, so a member worth nothing gets no weight and is not listed.
+        assert {m["model"] for m in round_["detail"]["members"]} <= {LR, RF}
+        assert "Combined" in round_["what_it_tried"]
 
 
 class TestTheRebuild:
