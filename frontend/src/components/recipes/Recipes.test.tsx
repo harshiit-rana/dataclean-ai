@@ -41,3 +41,24 @@ describe("Recipes (#168)", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("no applied cleaning steps");
   });
 });
+
+describe("Deleting a recipe (#168)", () => {
+  it("asks once more before deleting, and keeping it changes nothing", async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "DELETE"
+        ? new Response(JSON.stringify({ deleted: "r1" }), { status: 200, headers: { "Content-Type": "application/json" } })
+        : new Response(JSON.stringify({ recipes: [{ id: "r1", name: "Monthly", created_at: 0, source: "", steps: [] }] }), {
+            status: 200, headers: { "Content-Type": "application/json" },
+          })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<RecipesSection />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete the recipe Monthly" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete the recipe Monthly" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await screen.findByText((_, el) => el?.tagName === "BODY" && !el.textContent?.includes("Monthly"));
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true);
+  });
+});

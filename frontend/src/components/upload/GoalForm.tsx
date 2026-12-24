@@ -157,7 +157,7 @@ export function GoalForm({ onSubmit, submitting, columns }: GoalFormProps) {
       </div>
 
       <Button type="submit" disabled={submitting || !expectedOutput}>
-        {submitting ? "Starting..." : "Start profiling"}
+        {submitting ? "Starting…" : "Start profiling"}
       </Button>
     </form>
   );

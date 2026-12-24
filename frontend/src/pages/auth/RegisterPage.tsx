@@ -76,7 +76,7 @@ export function RegisterPage() {
         </Field>
         <FormError message={error} />
         <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? "Creating your account..." : "Create account"}
+          {busy ? "Creating your account…" : "Create account"}
         </Button>
       </form>
     </AuthShell>

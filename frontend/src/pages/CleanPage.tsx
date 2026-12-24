@@ -106,7 +106,7 @@ export function CleanPage() {
     if (recovery === "unknown" || recovery === "loading") {
       return (
         <div className="mx-auto flex max-w-2xl flex-col gap-4 p-8">
-          <p className="text-muted-foreground">Looking for this session...</p>
+          <p className="text-muted-foreground">Looking for this session…</p>
         </div>
       );
     }

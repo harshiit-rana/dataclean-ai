@@ -126,6 +126,6 @@ export function DataHealthCard({ sessionId, refreshKey }: { sessionId: string; r
     };
   }, [sessionId, refreshKey]);
   if (failed) return null; // the rest of the page still works; the score is an extra
-  if (!data) return <div role="status" className="h-24 animate-pulse rounded-xl border border-border bg-muted/40"><span className="sr-only">Measuring data health...</span></div>;
+  if (!data) return <div role="status" className="h-24 animate-pulse rounded-xl border border-border bg-muted/40"><span className="sr-only">Measuring data health…</span></div>;
   return <DataHealthView report={data.current} before={data.original} />;
 }

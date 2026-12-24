@@ -41,7 +41,7 @@ export default function App() {
         element={
           <RequireAuth>
             <Suspense
-              fallback={<div className="mx-auto max-w-3xl p-8 text-sm text-muted-foreground">Loading the model builder...</div>}
+              fallback={<div className="mx-auto max-w-3xl p-8 text-sm text-muted-foreground">Loading the model builder…</div>}
             >
               <ModelPage />
             </Suspense>

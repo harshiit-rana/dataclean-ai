@@ -50,7 +50,7 @@ export function SampleFiles({ onFile, disabled }: { onFile: (file: File) => void
               onClick={() => pick(s.file)}
               aria-label={`Use the ${s.title.toLowerCase()} sample`}
             >
-              {loading === s.file ? "Loading..." : "Use this sample"}
+              {loading === s.file ? "Loading…" : "Use this sample"}
             </Button>
           </li>
         ))}

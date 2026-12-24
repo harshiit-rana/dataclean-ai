@@ -473,7 +473,7 @@ export function ModelPage() {
   if (!plan) {
     return (
       <div className="mx-auto max-w-3xl p-8 text-sm text-muted-foreground">
-        Working out what can be built...
+        Working out what can be built…
       </div>
     );
   }
@@ -684,7 +684,7 @@ export function ModelPage() {
             <CardTitle className="text-base">Model card</CardTitle>
             {!card && (
               <Button variant="outline" size="sm" onClick={handleShowCard} disabled={loadingCard}>
-                {loadingCard ? "Writing..." : "Generate"}
+                {loadingCard ? "Writing…" : "Generate"}
               </Button>
             )}
           </CardHeader>

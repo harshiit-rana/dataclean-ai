@@ -42,7 +42,7 @@ export function DownloadButton({
 
   return (
     <Button {...buttonProps} onClick={handleClick} disabled={busy || buttonProps.disabled}>
-      {busy ? "Preparing..." : children}
+      {busy ? "Preparing…" : children}
     </Button>
   );
 }

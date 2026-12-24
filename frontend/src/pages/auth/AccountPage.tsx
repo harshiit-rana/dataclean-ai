@@ -154,7 +154,7 @@ function PasswordCard({ minLength }: { minLength: number }) {
           <Saved text={saved} />
           <FormError message={error} />
           <Button type="submit" disabled={busy || !current || !next}>
-            {busy ? "Saving..." : "Change password"}
+            {busy ? "Saving…" : "Change password"}
           </Button>
         </form>
       </CardContent>
@@ -192,7 +192,7 @@ function DeleteCard({ onDeleted }: { onDeleted: () => void }) {
           undone. Copies in any backups of this server remain.
         </p>
         {!open ? (
-          <Button variant="outline" onClick={() => setOpen(true)}>Delete my account...</Button>
+          <Button variant="outline" onClick={() => setOpen(true)}>Delete my account…</Button>
         ) : (
           <form onSubmit={submit} className="space-y-3">
             <Field id="delete-password" label="Type your password to confirm">
@@ -201,7 +201,7 @@ function DeleteCard({ onDeleted }: { onDeleted: () => void }) {
             <FormError message={error} />
             <div className="flex gap-2">
               <Button type="submit" variant="destructive" disabled={busy || !password}>
-                {busy ? "Deleting..." : "Delete for good"}
+                {busy ? "Deleting…" : "Delete for good"}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
             </div>

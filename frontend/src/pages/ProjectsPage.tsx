@@ -43,7 +43,7 @@ export function ProjectsPage() {
       </div>
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {projects === null && !error && <p role="status" className="text-sm text-muted-foreground">Loading...</p>}
+      {projects === null && !error && <p role="status" className="text-sm text-muted-foreground">Loading…</p>}
 
       {projects && projects.length === 0 && (
         <div className="rounded-xl border border-dashed border-border p-10 text-center">
@@ -131,7 +131,7 @@ function ClaimCard({ onClaimed }: { onClaimed: () => void }) {
             <Input id="claim-key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" type="password" />
           </div>
           <Button type="submit" variant="outline" disabled={busy || !id.trim() || !key.trim()}>
-            {busy ? "Adding..." : "Add to my projects"}
+            {busy ? "Adding…" : "Add to my projects"}
           </Button>
         </form>
         {message && (

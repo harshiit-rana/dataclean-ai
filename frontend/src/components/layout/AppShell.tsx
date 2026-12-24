@@ -50,7 +50,7 @@ export function AppShell({ top, children }: { top?: ReactNode; children: ReactNo
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-background/70 backdrop-blur-sm" onClick={() => setOpen(false)} aria-hidden />
-          <aside id="app-drawer" aria-label="Navigation" className="absolute inset-y-0 left-0 w-72 border-r border-border bg-background shadow-xl">
+          <aside id="app-drawer" aria-label="Navigation" className="absolute inset-y-0 left-0 w-72 overflow-y-auto overscroll-contain border-r border-border bg-background shadow-xl">
             <AppSidebar onNavigate={() => setOpen(false)} />
           </aside>
         </div>

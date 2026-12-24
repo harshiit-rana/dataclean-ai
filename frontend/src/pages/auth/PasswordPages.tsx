@@ -73,7 +73,7 @@ export function ForgotPasswordPage() {
         </Field>
         <FormError message={error} />
         <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? "Sending..." : "Send the link"}
+          {busy ? "Sending…" : "Send the link"}
         </Button>
       </form>
     </AuthShell>
@@ -129,7 +129,7 @@ export function ResetPasswordPage() {
           </Field>
           <FormError message={error} />
           <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? "Saving..." : "Save the new password"}
+            {busy ? "Saving…" : "Save the new password"}
           </Button>
         </form>
       )}
@@ -163,7 +163,7 @@ export function VerifyEmailPage() {
   }, [token, refresh]);
 
   return (
-    <AuthShell title={state === "done" ? "Email confirmed" : state === "working" ? "Confirming..." : "That link didn't work"}>
+    <AuthShell title={state === "done" ? "Email confirmed" : state === "working" ? "Confirming…" : "That link didn't work"}>
       <div className="flex flex-col items-center gap-3 text-center text-sm" role="status">
         {state === "done" && <CheckCircle2 className="h-8 w-8 text-primary" aria-hidden />}
         {state === "failed" && <XCircle className="h-8 w-8 text-destructive" aria-hidden />}

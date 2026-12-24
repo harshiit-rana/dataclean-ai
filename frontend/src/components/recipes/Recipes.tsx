@@ -54,9 +54,9 @@ export function SaveRecipe({ sessionId, defaultName }: { sessionId: string; defa
           <form onSubmit={save} className="flex flex-wrap items-end gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="recipe-name">Recipe name</Label>
-              <Input id="recipe-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="w-64" />
+              <Input id="recipe-name" name="recipe-name" autoComplete="off" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="w-64" />
             </div>
-            <Button type="submit" variant="outline" disabled={busy || !name.trim()}>{busy ? "Saving..." : "Save recipe"}</Button>
+            <Button type="submit" variant="outline" disabled={busy || !name.trim()}>{busy ? "Saving…" : "Save recipe"}</Button>
           </form>
         )}
         {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
@@ -93,6 +93,8 @@ export function RecipesSection() {
   const [runs, setRuns] = useState<Record<string, RecipeRun>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Deleting asks once more, on the card itself: a recipe holds learned values that cannot be rebuilt without its session.
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   useEffect(() => {
     listRecipes().then(setRecipes, () => setRecipes([]));
@@ -132,10 +134,17 @@ export function RecipesSection() {
           <li key={recipe.id} className="rounded-xl border border-border bg-card p-4">
             <div className="flex items-start justify-between gap-2">
               <p className="flex items-center gap-2 font-medium"><BookMarked className="h-4 w-4 text-primary" aria-hidden /> {recipe.name}</p>
-              <button type="button" onClick={() => remove(recipe)} aria-label={`Delete the recipe ${recipe.name}`}
-                className="rounded p-1 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                <Trash2 className="h-4 w-4" aria-hidden />
-              </button>
+              {confirming === recipe.id ? (
+                <span className="flex items-center gap-1">
+                  <Button size="sm" variant="destructive" onClick={() => { setConfirming(null); void remove(recipe); }}>Delete</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setConfirming(null)}>Keep</Button>
+                </span>
+              ) : (
+                <button type="button" onClick={() => setConfirming(recipe.id)} aria-label={`Delete the recipe ${recipe.name}`}
+                  className="rounded p-1 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </button>
+              )}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               {recipe.steps.length} step{recipe.steps.length === 1 ? "" : "s"}{recipe.source ? `, from ${recipe.source}` : ""}:{" "}
@@ -143,7 +152,7 @@ export function RecipesSection() {
               {recipe.steps.length > 3 ? ", ..." : ""}
             </p>
             <label className="mt-3 inline-flex cursor-pointer items-center rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
-              {busy === recipe.id ? "Cleaning..." : "Run on a file"}
+              {busy === recipe.id ? "Cleaning…" : "Run on a file"}
               <input type="file" accept=".csv,.xlsx" className="sr-only" disabled={busy !== null}
                 aria-label={`Run the recipe ${recipe.name} on a file`}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void run(recipe, f); e.target.value = ""; }} />

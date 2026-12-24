@@ -211,7 +211,7 @@ export function ReviewPage() {
             key={cardId}
             className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground"
           >
-            <p className="mb-1 font-medium">Writing suggestion...</p>
+            <p className="mb-1 font-medium">Writing suggestion…</p>
             <p className="whitespace-pre-wrap">{stream.streamingCardText[cardId]}</p>
           </div>
         ))}

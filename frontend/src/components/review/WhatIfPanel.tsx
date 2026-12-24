@@ -113,7 +113,7 @@ export function WhatIfPanel({ sessionId, column, issueType, current, chosen, onC
       {open && (
         <div className="mt-2 rounded-lg border border-border bg-muted/20 p-3">
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          {!report && !error && <p role="status" className="text-sm text-muted-foreground">Trying each fix on a copy of your file...</p>}
+          {!report && !error && <p role="status" className="text-sm text-muted-foreground">Trying each fix on a copy of your file…</p>}
           {report && <WhatIfView report={report} current={current} chosen={chosen} onChoose={onChoose} />}
         </div>
       )}

@@ -3,6 +3,7 @@ import { ApiError, compareFile, type CompareReport } from "@/api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 
 /** A newer file compared with this session's (#167): rows added, removed and changed, matched on a key column. */
 
@@ -75,18 +76,19 @@ export function CompareCard({ sessionId }: { sessionId: string }) {
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="compare-key">Key column <span className="font-normal text-muted-foreground">(optional)</span></Label>
-            <Input id="compare-key" value={key} onChange={(e) => setKey(e.target.value)} placeholder="found automatically" className="w-52" />
+            <Input id="compare-key" name="compare-key" value={key} onChange={(e) => setKey(e.target.value)} placeholder="e.g. customer_id…"
+              autoComplete="off" spellCheck={false} className="w-52" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="compare-against">Compare against</Label>
-            <select id="compare-against" value={against} onChange={(e) => setAgainst(e.target.value as "original" | "cleaned")}
-              className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
+            <Select id="compare-against" name="compare-against" value={against} className="w-52"
+              onChange={(e) => setAgainst(e.target.value as "original" | "cleaned")}>
               <option value="original">the file as uploaded</option>
               <option value="cleaned">the cleaned file</option>
-            </select>
+            </Select>
           </div>
           <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
-            {busy ? "Comparing..." : "Choose the newer file"}
+            {busy ? "Comparing…" : "Choose the newer file"}
             <input type="file" accept=".csv,.xlsx" className="sr-only" disabled={busy}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void run(f); e.target.value = ""; }} />
           </label>

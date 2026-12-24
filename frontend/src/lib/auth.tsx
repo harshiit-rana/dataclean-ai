@@ -96,7 +96,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (status === "loading") {
     return (
       <div role="status" className="mx-auto max-w-md px-4 py-24 text-center text-sm text-muted-foreground">
-        Checking your sign-in...
+        Checking your sign-in…
       </div>
     );
   }

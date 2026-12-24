@@ -39,7 +39,7 @@ export function ApprovalBar({
         </div>
         <Button onClick={onSubmit} disabled={disabled || submitting}>
           {submitting
-            ? "Applying fixes..."
+            ? "Applying fixes…"
             : approvedCount === 0
               ? "Skip all and continue"
               : `Apply ${approvedCount} approved fix${approvedCount === 1 ? "" : "es"}`}

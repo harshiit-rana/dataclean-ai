@@ -90,6 +90,6 @@ export function ColumnProfileView({ sessionId, column }: { sessionId: string; co
     };
   }, [sessionId, column]);
   if (failed) return null;
-  if (!profile) return <p role="status" className="text-sm text-muted-foreground">Profiling the whole column...</p>;
+  if (!profile) return <p role="status" className="text-sm text-muted-foreground">Profiling the whole column…</p>;
   return <ColumnProfileBody profile={profile} />;
 }

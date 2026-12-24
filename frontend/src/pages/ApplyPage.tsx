@@ -144,7 +144,7 @@ export function ApplyPage() {
           </label>
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={run} disabled={!file || running}>
-              {running ? "Working..." : "Clean and predict"}
+              {running ? "Working…" : "Clean and predict"}
             </Button>
             <Link to={`/export/${sessionId}`} className={buttonClasses("ghost", "sm")}>
               Back to the export page

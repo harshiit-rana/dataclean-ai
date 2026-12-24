@@ -148,7 +148,7 @@ export function ContractCard({ sessionId }: { sessionId: string }) {
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {contract === undefined ? null : contract === null ? (
-          <Button onClick={save} disabled={busy}>{busy ? "Saving..." : "Save a contract from this file"}</Button>
+          <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save a contract from this file"}</Button>
         ) : (
           <>
             <p className="text-muted-foreground">
@@ -157,7 +157,7 @@ export function ContractCard({ sessionId }: { sessionId: string }) {
             </p>
             <div className="flex flex-wrap gap-2">
               <label className="inline-flex cursor-pointer items-center rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
-                {busy ? "Checking..." : "Check a file against it"}
+                {busy ? "Checking…" : "Check a file against it"}
                 <input
                   type="file"
                   accept=".csv,.xlsx"

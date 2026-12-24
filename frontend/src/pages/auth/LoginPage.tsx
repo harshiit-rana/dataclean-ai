@@ -68,7 +68,7 @@ export function LoginPage() {
         </Field>
         <FormError message={error} />
         <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? "Signing in..." : "Sign in"}
+          {busy ? "Signing in…" : "Sign in"}
         </Button>
       </form>
     </AuthShell>

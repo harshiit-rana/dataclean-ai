@@ -479,8 +479,8 @@ export function ModelPlanForm({ plan, onTrain, training, preselect }: ModelPlanF
                   >
                     <option value="">
                       {groupColumns.length === 0
-                        ? "Choose the column that names the group..."
-                        : "Add another column to the key..."}
+                        ? "Choose the column that names the group…"
+                        : "Add another column to the key…"}
                     </option>
                     {groupOptions
                       .filter((c) => !groupColumns.includes(c))
@@ -577,7 +577,7 @@ export function ModelPlanForm({ plan, onTrain, training, preselect }: ModelPlanF
           }
           disabled={training || models.length === 0 || blocked || !tradeOffReady || !gapValid || !groupReady}
         >
-          {training ? "Training..." : `Train ${models.length} model${models.length === 1 ? "" : "s"}`}
+          {training ? "Training…" : `Train ${models.length} model${models.length === 1 ? "" : "s"}`}
         </Button>
         <span className="text-sm text-muted-foreground">
           {usable.length - excluded.filter((c) => usable.includes(c)).length} columns in

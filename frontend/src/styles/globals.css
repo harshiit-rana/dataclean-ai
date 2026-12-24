@@ -107,3 +107,7 @@
     @apply font-semibold;
   }
 }
+
+/* Native controls and scrollbars follow the theme (Windows dark mode especially). */
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }

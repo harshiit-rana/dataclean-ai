@@ -110,7 +110,7 @@ function Section({
       aria-labelledby={`${id}-title`}
       className={cn("mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6 md:py-24", className)}
     >
-      <div className={cn("transition-all duration-700", shown ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0")}>
+      <div className={cn("transition-[opacity,transform] duration-700 motion-reduce:transition-none", shown ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0")}>
         <p className="text-sm font-medium text-primary">{eyebrow}</p>
         <h2 id={`${id}-title`} className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
           {title}

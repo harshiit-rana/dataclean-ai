@@ -94,7 +94,7 @@ export function DashboardPage() {
         {failed && <p role="alert" className="text-sm text-destructive">Your projects could not be loaded.</p>}
         {cards === null && !failed && (
           <div role="status" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <span className="sr-only">Loading your projects...</span>
+            <span className="sr-only">Loading your projects…</span>
             {[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-xl border border-border bg-muted/40" />)}
           </div>
         )}

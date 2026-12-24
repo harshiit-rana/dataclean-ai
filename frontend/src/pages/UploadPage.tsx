@@ -71,7 +71,7 @@ export function UploadPage() {
           <FileDropzone onFileSelected={handleFileSelected} selectedFile={file} />
           {!upload && <SampleFiles onFile={handleFileSelected} disabled={uploading} />}
           {uploading && (
-            <p role="status" className="mt-2 text-xs text-muted-foreground">Reading your file...</p>
+            <p role="status" className="mt-2 text-xs text-muted-foreground">Reading your file…</p>
           )}
           {upload && (
             <p className="mt-2 text-xs text-muted-foreground">

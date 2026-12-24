@@ -44,7 +44,7 @@ export function ActionLog({ actions, status }: ActionLogProps) {
   if (actions.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        {status === "running" ? "Starting..." : "No fixes were applied."}
+        {status === "running" ? "Starting…" : "No fixes were applied."}
       </p>
     );
   }

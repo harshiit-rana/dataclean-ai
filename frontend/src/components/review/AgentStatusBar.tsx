@@ -19,7 +19,7 @@ export function AgentStatusBar({ status, currentAgent, statusMessage }: AgentSta
       ? "Ready for your review"
       : status === "error"
         ? "Something went wrong"
-        : (currentAgent && AGENT_LABELS[currentAgent]) || statusMessage || "Working...";
+        : (currentAgent && AGENT_LABELS[currentAgent]) || statusMessage || "Working…";
 
   return (
     // Announced as it changes, so a screen reader hears each stage and "Ready for your review" (#101).

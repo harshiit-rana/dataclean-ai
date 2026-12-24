@@ -94,7 +94,7 @@ export function ChatPanel({ sessionId, onActionsChanged }: ChatPanelProps) {
             disabled={busy}
           />
           <Button type="submit" disabled={busy || !message.trim()}>
-            {busy ? "Working..." : "Send"}
+            {busy ? "Working…" : "Send"}
           </Button>
         </form>
       </CardContent>

@@ -60,7 +60,7 @@ export function AppliedActions({ sessionId, actions, onChange }: AppliedActionsP
               disabled={undoing !== null}
               onClick={() => handleUndo(action.action_id)}
             >
-              {undoing === action.action_id ? "Undoing..." : "Undo"}
+              {undoing === action.action_id ? "Undoing…" : "Undo"}
             </Button>
           </CardContent>
         </Card>
