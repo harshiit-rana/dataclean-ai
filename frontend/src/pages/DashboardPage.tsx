@@ -6,6 +6,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { useOptionalAuth } from "@/lib/auth";
 import { START_PATH } from "@/lib/routes";
 import { listKeptProjects } from "@/lib/sessionToken";
+import { RecipesSection } from "@/components/recipes/Recipes";
 import { cn } from "@/lib/utils";
 
 /** The signed-in home (#164): start something, pick up where you left off, and the few things worth knowing. */
@@ -80,6 +81,8 @@ export function DashboardPage() {
           </div>
         ))}
       </section>
+
+      {accounts && <RecipesSection />}
 
       <section aria-labelledby="recent-heading" className="space-y-3">
         <div className="flex items-center justify-between">

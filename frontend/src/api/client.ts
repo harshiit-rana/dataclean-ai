@@ -671,3 +671,40 @@ export async function fetchWhatIf(sessionId: string, column: string, issueType: 
   const query = `column=${encodeURIComponent(column)}&issue_type=${encodeURIComponent(issueType)}`;
   return handleResponse<WhatIfReport>(await sessionFetch(sessionId, `/api/whatif/${sessionId}?${query}`));
 }
+
+// --- Comparing two files (#167) -------------------------------------------------------------
+
+export interface CompareReport {
+  session_id: string;
+  file_name: string;
+  against: "original" | "cleaned";
+  rows_old: number;
+  rows_new: number;
+  columns_added: string[];
+  columns_removed: string[];
+  key: string | null;
+  key_refused?: string;
+  matched_on: string;
+  only_old: number;
+  only_new: number;
+  only_old_keys?: string[];
+  only_new_keys?: string[];
+  matched?: number;
+  changed: number | null;
+  changes_by_column: { column: string; changed: number }[];
+  examples: { key: string; column: string; old: string; new: string }[];
+}
+
+export async function compareFile(
+  sessionId: string, file: File, options: { key?: string; against?: "original" | "cleaned" } = {}
+): Promise<CompareReport> {
+  const form = new FormData();
+  form.append("file", file);
+  const query = new URLSearchParams();
+  if (options.key) query.set("key", options.key);
+  if (options.against) query.set("against", options.against);
+  const suffix = query.toString() ? `?${query}` : "";
+  return handleResponse<CompareReport>(
+    await sessionFetch(sessionId, `/api/compare/${sessionId}${suffix}`, { method: "POST", body: form })
+  );
+}

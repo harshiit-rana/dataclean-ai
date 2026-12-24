@@ -100,6 +100,17 @@ outliers run on a copy, with rows kept, values changed, summary before and after
 target, the rows kept per answer. The resume payload carries `chosen_fixes`; the cleaning step swaps the card's fix
 only for one on `whatif.alternatives_for` its finding, numeric ones only on numbers, and no fill on the target.
 
+**Data dictionary (#166).** `data_dictionary.py`, `GET /api/dictionary/{id}?format=json|md|csv`: column profiles,
+the personal-data scan and the action log, per column; CSV cells that look like formulas are quoted.
+
+**Comparing files (#167).** `file_compare.py`, `POST /api/compare/{id}` (against the original or the cleaned file):
+matched on a key column (named, or the first identifier in both, never blank or repeated), else whole rows; values
+compared as trimmed text, so 10 and 10.0 are the same.
+
+**Recipes (#168).** `routes_recipes.py`, table `recipes` in the accounts database (cascades with the user): steps
+frozen by `replay.freeze` from a session the user owns, run with `replay.apply` on an uploaded file; the cleaned CSV
+and the step reports come back, nothing is stored.
+
 **Data contracts (#162).** `contracts.py`, `routes_contracts.py`: a contract built from the session's file as it
 stands (types, blanks, ranges, dates, allowed values up to 50, uniqueness, the approved business rules), saved as
 `contract.json` in the session folder; a new CSV or .xlsx checked against it line by line, failed (breaks outright) or

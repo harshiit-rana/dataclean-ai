@@ -5,6 +5,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { buttonClasses } from "@/components/ui/button";
 import { ContractCard } from "@/components/contract/ContractCard";
+import { CompareCard } from "@/components/contract/CompareCard";
+import { SaveRecipe } from "@/components/recipes/Recipes";
+import { useAccountsMode } from "@/lib/auth";
 import { DownloadButton } from "@/components/ui/download-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ReadinessPanel } from "@/components/readiness/ReadinessPanel";
@@ -17,6 +20,7 @@ import { ApiError, fetchAuditReport } from "@/api/client";
  * file is never touched. */
 export function ExportPage() {
   const { sessionId } = useParams();
+  const accountsMode = useAccountsMode();
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [hasPdf, setHasPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +88,25 @@ export function ExportPage() {
             Report PDF only
           </DownloadButton>
         )}
+        {/* Every column described, with what cleaning did to it (#166). */}
+        <DownloadButton
+          sessionId={sessionId!}
+          path={`/api/dictionary/${sessionId}?format=md`}
+          filename="data-dictionary.md"
+          variant="outline"
+          onError={setError}
+        >
+          Data dictionary (.md)
+        </DownloadButton>
+        <DownloadButton
+          sessionId={sessionId!}
+          path={`/api/dictionary/${sessionId}?format=csv`}
+          filename="data-dictionary.csv"
+          variant="outline"
+          onError={setError}
+        >
+          Data dictionary (.csv)
+        </DownloadButton>
         <Link to={`/apply/${sessionId}`} className={buttonClasses("outline")}>
           Use this on a new file
         </Link>
@@ -93,6 +116,8 @@ export function ExportPage() {
       </div>
       <ExportCheck sessionId={sessionId!} />
       <ContractCard sessionId={sessionId!} />
+      <CompareCard sessionId={sessionId!} />
+      {accountsMode && <SaveRecipe sessionId={sessionId!} defaultName="Monthly clean" />}
       <p className="text-xs text-muted-foreground">
         In the CSV downloads, a text cell that begins with =, +, -, @ or a tab is written with a
         leading &apos; so a spreadsheet opens it as text instead of running it as a formula. The

@@ -99,3 +99,42 @@ export async function fetchMyProjects(): Promise<OwnedProject[]> {
 export async function claimProject(sessionId: string, key: string): Promise<void> {
   await handleResponse(await apiFetch("/api/projects/claim", json({ session_id: sessionId, key })));
 }
+
+// --- Cleaning recipes (#168) ----------------------------------------------------------------
+
+export interface Recipe {
+  id: string;
+  name: string;
+  created_at: number;
+  source: string;
+  steps: { action_id: string; operation: string; column: string | null; params: Record<string, unknown> }[];
+}
+
+export interface RecipeRun {
+  recipe: { id: string; name: string };
+  file_name: string;
+  rows_in: number;
+  rows_out: number;
+  steps: { operation: string; column: string | null; status: string; note: string | null; dropped_count: number }[];
+  dropped: { row: number; why: string }[];
+  dropped_count: number;
+  cleaned_csv: string;
+}
+
+export async function listRecipes(): Promise<Recipe[]> {
+  return (await handleResponse<{ recipes: Recipe[] }>(await apiFetch("/api/recipes"))).recipes;
+}
+
+export async function saveRecipe(sessionId: string, name: string): Promise<Recipe> {
+  return (await handleResponse<{ recipe: Recipe }>(await apiFetch("/api/recipes", json({ session_id: sessionId, name })))).recipe;
+}
+
+export async function deleteRecipe(id: string): Promise<void> {
+  await handleResponse(await apiFetch(`/api/recipes/${encodeURIComponent(id)}`, { method: "DELETE" }));
+}
+
+export async function runRecipe(id: string, file: File): Promise<RecipeRun> {
+  const form = new FormData();
+  form.append("file", file);
+  return handleResponse<RecipeRun>(await apiFetch(`/api/recipes/${encodeURIComponent(id)}/run`, { method: "POST", body: form }));
+}

@@ -190,6 +190,16 @@ for what the file breaks outright (a missing column, a wrong type, a blank where
 broken rule) and **changed** for what moved but may be fine (a number outside the range seen, a new category, more
 blanks), each with the spreadsheet row numbers of the first few rows. The contract downloads as plain JSON.
 
+**A data dictionary (#166).** The export page downloads one, as Markdown or CSV: every column's suspected meaning,
+type, filled share, distinct values, range or commonest values, whether it looks personal, and what cleaning did to it.
+
+**Compare with a newer file (#167).** Also on the export page: rows added, removed and changed since this file, matched
+on a key column (named, or the identifier column found), with counts per column and examples; columns added or gone.
+
+**Cleaning recipes (#168).** Save a session's applied steps by name, with the values they learned, from the export page;
+run a recipe on any new CSV or Excel file from the dashboard and download the cleaned file, with what each step did
+and every row a step dropped. Recipes belong to the account and are deleted with it.
+
 All of these are computed on the server from the file as it stands, with no call to the AI provider.
 
 ## Data retention

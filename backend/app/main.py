@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, routes_auth, routes_email
+from app.api import auth, routes_auth, routes_email, routes_recipes
 from app.api import (
     health,
     routes_apply,
@@ -171,6 +171,7 @@ def create_app() -> FastAPI:
     app.include_router(routes_upload.router)
     app.include_router(routes_auth.router)
     app.include_router(routes_email.router)
+    app.include_router(routes_recipes.router)
 
     # Everything below is scoped to one session. The access check is applied here, at the
     # router, rather than on each route: every route in these modules takes a {session_id},

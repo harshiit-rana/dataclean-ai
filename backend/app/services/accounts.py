@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import hmac
 import re
 import secrets
@@ -126,6 +127,15 @@ def _ensure_schema(connection: sqlite3.Connection) -> None:
                 created_at REAL NOT NULL
             );
             CREATE INDEX IF NOT EXISTS owned_sessions_user ON owned_sessions(user_id);
+            CREATE TABLE IF NOT EXISTS recipes (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                source TEXT NOT NULL DEFAULT '',
+                steps TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS recipes_user ON recipes(user_id);
         """
         for statement in statements.split(";"):
             if statement.strip():
@@ -391,3 +401,37 @@ def sessions_of(data_dir: str, user_id: str) -> list[tuple[str, float]]:
 def forget_session(data_dir: str, session_id: str) -> None:
     with connect(data_dir) as db:
         db.execute("DELETE FROM owned_sessions WHERE session_id = ?", (session_id,))
+
+
+# --- Cleaning recipes (#168) ----------------------------------------------------------------------
+# A session's applied steps, frozen with what each learned (`replay.freeze`), saved by name for the user to run on
+# other files. Deleted with the account (ON DELETE CASCADE).
+
+
+def save_recipe(data_dir: str, user_id: str, name: str, steps: list[dict], source: str = "") -> dict:
+    recipe_id = secrets.token_hex(8)
+    created = time.time()
+    with connect(data_dir) as db:
+        db.execute(
+            "INSERT INTO recipes (id, user_id, name, created_at, source, steps) VALUES (?, ?, ?, ?, ?, ?)",
+            (recipe_id, user_id, name, created, source, json.dumps(steps)),
+        )
+    return {"id": recipe_id, "name": name, "created_at": created, "source": source, "steps": steps}
+
+
+def recipes_of(data_dir: str, user_id: str) -> list[dict]:
+    with connect(data_dir) as db:
+        rows = db.execute(
+            "SELECT id, name, created_at, source, steps FROM recipes WHERE user_id = ? ORDER BY created_at DESC", (user_id,)
+        ).fetchall()
+    return [{"id": r["id"], "name": r["name"], "created_at": r["created_at"], "source": r["source"],
+             "steps": json.loads(r["steps"])} for r in rows]
+
+
+def recipe(data_dir: str, user_id: str, recipe_id: str) -> dict | None:
+    return next((r for r in recipes_of(data_dir, user_id) if r["id"] == recipe_id), None)
+
+
+def delete_recipe(data_dir: str, user_id: str, recipe_id: str) -> bool:
+    with connect(data_dir) as db:
+        return db.execute("DELETE FROM recipes WHERE id = ? AND user_id = ?", (recipe_id, user_id)).rowcount > 0
