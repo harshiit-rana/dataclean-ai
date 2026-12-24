@@ -59,17 +59,19 @@ export function CleanPage() {
   const navState = location.state as {
     decisions?: Record<string, "approved" | "rejected">;
     skipReasons?: Record<string, string>;
+    chosenFixes?: Record<string, string>;
   } | null;
   const decisions = navState?.decisions ?? null;
   // Memoized so the `?? {}` fallback doesn't hand the effect a new object every render.
   const skipReasons = useMemo(() => navState?.skipReasons ?? {}, [navState]);
+  const chosenFixes = useMemo(() => navState?.chosenFixes ?? {}, [navState]);
 
   useEffect(() => {
     // Guard against React StrictMode's double-effect firing the run twice.
     if (startedRef.current || !sessionId || !decisions) return;
     startedRef.current = true;
-    run.start(decisions, skipReasons);
-  }, [sessionId, decisions, skipReasons, run]);
+    run.start(decisions, skipReasons, chosenFixes);
+  }, [sessionId, decisions, skipReasons, chosenFixes, run]);
 
   // Once the run finishes, swap the live view for the persisted log so fixes can be undone.
   useEffect(() => {

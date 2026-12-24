@@ -37,7 +37,11 @@ export function useCleaningRun(sessionId: string | null) {
   const controllerRef = useRef<AbortController | null>(null);
 
   const start = useCallback(
-    (decisions: Record<string, "approved" | "rejected">, skipReasons: Record<string, string>) => {
+    (
+      decisions: Record<string, "approved" | "rejected">,
+      skipReasons: Record<string, string>,
+      chosenFixes: Record<string, string> = {}
+    ) => {
       if (!sessionId) return;
 
       const approved = Object.entries(decisions)
@@ -95,6 +99,7 @@ export function useCleaningRun(sessionId: string | null) {
           approved_action_ids: approved,
           skipped_action_ids: skipped,
           skip_reasons: skipReasons,
+          chosen_fixes: chosenFixes,
         },
         {
           onEvent: handleEvent,

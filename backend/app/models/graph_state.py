@@ -95,6 +95,9 @@ class GraphState(BaseModel):
     approved_action_ids: list[str] = Field(default_factory=list)
     skipped_action_ids: list[str] = Field(default_factory=list)
     skip_reasons: dict[str, str] = Field(default_factory=dict)
+    # card_id -> the alternative fix the user chose on the what-if panel instead of the card's own (#165). Applied only
+    # when it is one of `whatif.alternatives_for` the card's finding.
+    chosen_fixes: dict[str, str] = Field(default_factory=dict)
 
     # ActionLogEntry.model_dump(). Deliberately NOT an operator.add reducer: undo (US-10)
     # has to rewrite entries in place to mark them "undone", and an append-only reducer makes

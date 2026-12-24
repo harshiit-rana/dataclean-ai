@@ -640,3 +640,34 @@ export async function checkContract(sessionId: string, file: File): Promise<Cont
     await sessionFetch(sessionId, `/api/contract/${sessionId}/check`, { method: "POST", body: form })
   );
 }
+
+// --- What-if (#165) -------------------------------------------------------------------------
+
+export interface WhatIfAlternative {
+  operation: string;
+  label: string;
+  trade_off: string | null;
+  error?: string;
+  rows_before?: number;
+  rows_after?: number;
+  rows_dropped?: number;
+  values_changed?: number;
+  after?: { missing: number; distinct: number; mean?: number; median?: number; std?: number; min?: number; max?: number };
+  histogram_after?: number[] | null;
+  answers_kept?: Record<string, { before: number; after: number }>;
+}
+
+export interface WhatIfReport {
+  column: string;
+  issue_type: string;
+  is_target: boolean;
+  before: { missing: number; distinct: number; mean?: number; median?: number; std?: number; min?: number; max?: number };
+  histogram_edges: number[] | null;
+  histogram_before: number[] | null;
+  alternatives: WhatIfAlternative[];
+}
+
+export async function fetchWhatIf(sessionId: string, column: string, issueType: string): Promise<WhatIfReport> {
+  const query = `column=${encodeURIComponent(column)}&issue_type=${encodeURIComponent(issueType)}`;
+  return handleResponse<WhatIfReport>(await sessionFetch(sessionId, `/api/whatif/${sessionId}?${query}`));
+}

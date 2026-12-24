@@ -82,6 +82,8 @@ class ResumeRequest(BaseModel):
     approved_action_ids: list[str]
     skipped_action_ids: list[str] = []
     skip_reasons: dict[str, str] = {}
+    # card_id -> an alternative fix chosen on the what-if panel (#165); checked against the allowed list.
+    chosen_fixes: dict[str, str] = {}
 
 
 class ChatRequest(BaseModel):

@@ -91,6 +91,15 @@ applies it when log loss falls by at least 1% on two folds in three, not on a da
 (`temperature.TemperatureScaled`), copied into the exported script; the results page says it was done and why. Many-
 class results now report log loss. Accuracy cannot move: one temperature never changes the answer a row is given.
 
+**Workspace (#164).** `AppShell` and `AppSidebar` for every page except the landing and sign-in pages; a dashboard
+at `/app` (`DashboardPage`) with recent projects (the server's list with accounts, this browser's kept projects
+without); sign-in lands there.
+
+**What-if (#165).** `whatif.py`, `GET /api/whatif/{id}?column=&issue_type=`: each alternative for missing values or
+outliers run on a copy, with rows kept, values changed, summary before and after, a shared-bin histogram and, with a
+target, the rows kept per answer. The resume payload carries `chosen_fixes`; the cleaning step swaps the card's fix
+only for one on `whatif.alternatives_for` its finding, numeric ones only on numbers, and no fill on the target.
+
 **Data contracts (#162).** `contracts.py`, `routes_contracts.py`: a contract built from the session's file as it
 stands (types, blanks, ranges, dates, allowed values up to 50, uniqueness, the approved business rules), saved as
 `contract.json` in the session folder; a new CSV or .xlsx checked against it line by line, failed (breaks outright) or

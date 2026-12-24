@@ -23,5 +23,6 @@ def human_approval(state: GraphState) -> dict:
         "approved_action_ids": user_selections.get("approved_action_ids", []),
         "skipped_action_ids": user_selections.get("skipped_action_ids", []),
         "skip_reasons": user_selections.get("skip_reasons", {}),
+        "chosen_fixes": user_selections.get("chosen_fixes", {}),
         "current_agent": "human_approval",
     }

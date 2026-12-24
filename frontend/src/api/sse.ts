@@ -41,6 +41,8 @@ export function streamResume(
     approved_action_ids: string[];
     skipped_action_ids: string[];
     skip_reasons: Record<string, string>;
+    /** card_id -> an alternative fix chosen on the what-if panel (#165); checked by the server. */
+    chosen_fixes?: Record<string, string>;
   },
   handlers: ProfileStreamHandlers
 ): AbortController {

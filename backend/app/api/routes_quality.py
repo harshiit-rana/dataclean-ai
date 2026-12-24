@@ -108,3 +108,21 @@ async def get_column_profile(session_id: str, column: str, settings: Settings = 
         error.status_code = 404
         raise error
     return await asyncio.to_thread(column_profiles.profile, frame, column)
+
+
+@router.get("/api/whatif/{session_id}")
+async def get_whatif(session_id: str, column: str, issue_type: str, settings: Settings = Depends(get_settings)) -> dict:
+    """Each alternative fix for one finding, run on a copy of the file (#165). Nothing is written."""
+    from app.core.errors import AppError
+    from app.services import whatif
+
+    meta = read_session_meta(settings.upload_dir, session_id)
+    if meta is None:
+        raise SessionNotFoundError(session_id)
+    frame = await asyncio.to_thread(_current_frame, settings, session_id)
+    if column not in frame.columns:
+        error = AppError("No such column", f"The file has no column named {column!r}.", code="no_such_column")
+        error.status_code = 404
+        raise error
+    target = ((meta.get("goal_context") or {}).get("target_column") or "").strip() or None
+    return await asyncio.to_thread(whatif.simulate, frame, column, issue_type, target)

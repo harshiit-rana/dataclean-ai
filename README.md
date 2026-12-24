@@ -172,6 +172,17 @@ missing values sit together in one stretch of the file, which is often where it 
 original file to the cleaned one, with what each changed in rows, gaps and distinct values; an undone step is shown
 crossed out where it ran.
 
+**A workspace (#164).** Signed in, the app has a sidebar (Dashboard, New session, Projects, Account, and where the
+open session is in its flow; a drawer on small screens) and a dashboard at `/app` with your recent projects and what
+the app does. Signing in lands there. The landing and sign-in pages keep the public header.
+
+**Compare fixes before choosing one (#165).** On a card for missing values or extreme values, "Compare other fixes"
+runs each alternative on a copy of the file (fill with the median, mean or commonest value, or drop the rows; cap or
+drop extreme values) and shows them side by side: rows kept, values changed, the column's mean and spread, its
+distribution, and how many rows of each answer would be lost when a target is set. Picking one makes it the card's
+fix when the card is approved; the server accepts only fixes on that finding's list, and never one that fills the
+column being predicted.
+
 **Data contracts (#162).** On the export page, save a contract from the session's file: each column's type, whether it
 may be blank and how often it was, its range, the values of a column with few categories, whether it was unique, and
 your approved business rules. Check next month's file against it (CSV or Excel): one line per expectation, **failed**

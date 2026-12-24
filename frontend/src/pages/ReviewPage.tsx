@@ -11,6 +11,7 @@ import { reasonsForRejectedCards } from "@/lib/decisions";
 import { ApiError, fetchPreview } from "@/api/client";
 import { DataHealthCard } from "@/components/quality/DataHealthCard";
 import { PrivacyPanel } from "@/components/quality/PrivacyPanel";
+import { WhatIfPanel } from "@/components/review/WhatIfPanel";
 import type { ColumnIssue, PreviewResponse } from "@/api/types";
 
 /** Page 2, PRD US-04/US-06: shows the uploaded data as a table (click a column header to
@@ -27,6 +28,12 @@ export function ReviewPage() {
   // report verbatim. Kept beside `decisions` rather than inside it so a reason typed, then
   // un-rejected, then re-rejected isn't lost.
   const [skipReasons, setSkipReasons] = useState<Record<string, string>>({});
+  // card_id -> an alternative fix chosen on the what-if panel (#165).
+  const [chosenFixes, setChosenFixes] = useState<Record<string, string>>({});
+  const issueTypeById = useMemo(
+    () => Object.fromEntries(stream.issues.map((issue) => [issue.issue_id, issue.issue_type])),
+    [stream.issues]
+  );
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [selectedColumn, setSelectedColumn] = useState<string | null>(null);
@@ -91,7 +98,9 @@ export function ReviewPage() {
     // otherwise show up in the report against a fix that was applied.
     const reasons = reasonsForRejectedCards(decisions, skipReasons);
     // The cleaning run streams on the Clean page, which starts it on mount.
-    navigate(`/clean/${sessionId}`, { state: { decisions, skipReasons: reasons } });
+    // Only for cards that were approved: a chosen fix on a rejected card means nothing.
+    const chosen = Object.fromEntries(Object.entries(chosenFixes).filter(([id]) => decisions[id] === "approved"));
+    navigate(`/clean/${sessionId}`, { state: { decisions, skipReasons: reasons, chosenFixes: chosen } });
   };
 
   return (
@@ -164,16 +173,38 @@ export function ReviewPage() {
       )}
 
       <div className="flex flex-col gap-4">
-        {stream.cards.map((card) => (
-          <SuggestionCardView
-            key={card.card_id}
-            card={card}
-            decision={decisions[card.card_id] ?? null}
-            onDecide={handleDecide}
-            reason={skipReasons[card.card_id] ?? ""}
-            onReasonChange={handleReasonChange}
-          />
-        ))}
+        {stream.cards.map((card) => {
+          const issueType = issueTypeById[card.issue_id];
+          const comparable = sessionId && card.operation && (issueType === "missing_values" || issueType === "outliers");
+          return (
+            <div key={card.card_id}>
+              <SuggestionCardView
+                card={card}
+                decision={decisions[card.card_id] ?? null}
+                onDecide={handleDecide}
+                reason={skipReasons[card.card_id] ?? ""}
+                onReasonChange={handleReasonChange}
+              />
+              {comparable && (
+                <WhatIfPanel
+                  sessionId={sessionId!}
+                  column={card.column_name}
+                  issueType={issueType}
+                  current={card.operation ?? null}
+                  chosen={chosenFixes[card.card_id] ?? null}
+                  onChoose={(operation) =>
+                    setChosenFixes((all) => {
+                      const next = { ...all };
+                      if (operation) next[card.card_id] = operation;
+                      else delete next[card.card_id];
+                      return next;
+                    })
+                  }
+                />
+              )}
+            </div>
+          );
+        })}
 
         {inProgressCardIds.map((cardId) => (
           <div

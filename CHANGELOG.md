@@ -27,6 +27,8 @@ Versions follow [semantic versioning](https://semver.org). The version is set in
 - **Probabilities corrected automatically when it helps** (#146): one temperature, checked on out-of-fold
   predictions; never changes an answer. Many-class results report log loss.
 - **Two sample files to try** on the upload page, for anyone without a file to hand.
+- **A workspace** (#164): a sidebar and a dashboard for the signed-in app.
+- **Compare fixes before choosing one** (#165): each alternative for a finding run on a copy, side by side.
 - **Data contracts** (#162): save what a good file looks like and check new files against it, line by line.
 - **Excel uploads** (#163): an .xlsx workbook is turned into CSV at upload, with the same limits.
 

@@ -36,6 +36,23 @@ def _new_action_id() -> str:
     return f"action_{uuid.uuid4().hex[:8]}"
 
 
+def _with_chosen_fix(card: SuggestionCard, issue_type: str | None, state: GraphState, df: pd.DataFrame) -> SuggestionCard:
+    """The card with the fix the user chose on the what-if panel (#165), when that fix is one of the alternatives for
+    its finding on its column; the card as it was otherwise, so a payload cannot run an operation the card's finding
+    does not allow, nor fill the column being predicted."""
+    from app.services import whatif
+
+    chosen = state.chosen_fixes.get(card.card_id)
+    if not chosen or card.column_name not in df.columns:
+        return card
+    target = (state.goal_context.target_column or "").strip() if state.goal_context else ""
+    allowed = whatif.alternatives_for(issue_type, df[card.column_name], is_target=bool(target) and card.column_name == target)
+    if chosen not in allowed:
+        logger.warning("Chosen fix %s for card %s is not allowed here; keeping %s", chosen, card.card_id, card.operation)
+        return card
+    return card.model_copy(update={"operation": chosen, "operation_params": {"column": card.column_name}})
+
+
 async def cleaning_agent(state: GraphState) -> dict:
     writer = get_stream_writer()
     writer({"event": "agent_start", "agent": "cleaning_agent", "message": "Applying your approved fixes..."})
@@ -55,6 +72,7 @@ async def cleaning_agent(state: GraphState) -> dict:
         # state holds plain dicts (see GraphState docstring); validate for typed access.
         card = SuggestionCard.model_validate(card_data)
         issue_type = issue_types.get(card.issue_id)
+        card = _with_chosen_fix(card, issue_type, state, df)
         if card.card_id in skipped or card.card_id not in approved:
             action_log.append(
                 ActionLogEntry(
