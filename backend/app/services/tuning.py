@@ -140,6 +140,9 @@ class SearchResult:
     rungs: tuple[dict, ...] = ()
     # Why this is not the strategy that was asked for, when it is not (halving with too little to halve).
     note: str = ""
+    # Each fold's out-of-fold predictions (`ensembling.FoldPredictions`), when asked for with `keep_predictions`:
+    # what a weighted ensemble of the candidates is chosen on (#145).
+    predictions: tuple = ()
 
     @property
     def readable_params(self) -> dict:
@@ -310,8 +313,12 @@ def score_config(
     groups=None,
     ordered: bool = False,
     confirmation: bool = False,
+    keep_predictions: bool = False,
 ) -> SearchResult | None:
     """Cross-validates one configuration. The unit of comparison everything else uses.
+
+    `keep_predictions` also keeps each fold's out-of-fold predictions in the result, on the very same folds and
+    with the same scorer, for choosing an ensemble (#145).
 
     `confirmation` scores it on folds a search did not select on (see `cv_splitter`).
 
@@ -329,10 +336,14 @@ def score_config(
 
     metric = scoring_for(task, y_train)
     y_input = pd.Series(y_train).astype(str) if task == "classification" else y_train
+    kept: list = []
     try:
-        scores = cross_val_score(
-            build(), X_train, y_input, cv=splitter, scoring=metric, n_jobs=1, groups=groups
-        )
+        if keep_predictions:
+            scores, kept = _scores_and_predictions(build, X_train, y_input, splitter, metric, groups, task)
+        else:
+            scores = cross_val_score(
+                build(), X_train, y_input, cv=splitter, scoring=metric, n_jobs=1, groups=groups
+            )
     except Exception as exc:  # noqa: BLE001 -- a config that won't fit is a result, not a crash
         logger.warning("Configuration failed to score: %s", exc, exc_info=True)
         return None
@@ -345,7 +356,31 @@ def score_config(
         fits=len(scores),
         fold_scores=tuple(round(float(s), 6) for s in scores),
         repeats=int(getattr(splitter, "n_repeats", 1)),
+        predictions=tuple(kept),
     )
+
+
+def _scores_and_predictions(build, X, y, splitter, metric, groups, task):
+    """What `cross_val_score` returns, fold for fold on the same splits and with the same scorer, and each fold's
+    predictions besides: probabilities for a classifier, numbers for a regressor."""
+    from sklearn.base import clone
+    from sklearn.metrics import get_scorer
+
+    from app.services.ensembling import FoldPredictions
+
+    scorer = get_scorer(metric)
+    template = build()
+    scores, kept = [], []
+    for train_rows, val_rows in splitter.split(X, y, groups):
+        model = clone(template)
+        model.fit(X.iloc[train_rows], y.iloc[train_rows])
+        X_val, y_val = X.iloc[val_rows], y.iloc[val_rows]
+        scores.append(scorer(model, X_val, y_val))
+        if task == "classification":
+            kept.append(FoldPredictions(np.asarray(val_rows), model.predict_proba(X_val), tuple(model.classes_)))
+        else:
+            kept.append(FoldPredictions(np.asarray(val_rows), np.asarray(model.predict(X_val), dtype=float)))
+    return np.asarray(scores, dtype=float), kept
 
 
 class SearchStrategy(Protocol):

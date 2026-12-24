@@ -186,7 +186,8 @@ class TestInTraining:
     def test_the_real_folds_pick_something_sensible_end_to_end(self, learnable):
         result = train(learnable)
         assert result["selection"]["rule"] in {"highest_score", "one_standard_error"}
-        assert result["selection"]["highest_scorer"] in ALL
+        # The weighted ensemble (#145) is a candidate too, and may score highest.
+        assert result["selection"]["highest_scorer"] in [*ALL, modeling.ENSEMBLE_FOR_TASK["classification"]]
 
     def test_the_rule_does_not_apply_to_a_lone_candidate(self, learnable):
         result = modeling.train_candidates(

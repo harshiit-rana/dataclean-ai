@@ -284,9 +284,9 @@ MODELS: dict[str, ModelSpec] = {
         ),
         ModelSpec(
             "soft_voting_classifier",
-            "Soft-voting ensemble",
-            "Averages the probabilities of the strongest models. Kept only when the average beats each of "
-            "them by more than the folds disagree.",
+            "Ensemble",
+            "Combines the probabilities of several models, each weighted by how much it added on held-out "
+            "folds. Kept only when it beats every simpler model by more than the folds disagree.",
             "classification",
             "sklearn.ensemble",
             "VotingClassifier",
@@ -305,9 +305,9 @@ MODELS: dict[str, ModelSpec] = {
         ),
         ModelSpec(
             "averaging_regressor",
-            "Averaging ensemble",
-            "Averages the predictions of the strongest models. Kept only when the average beats each of them "
-            "by more than the folds disagree.",
+            "Ensemble",
+            "Combines the predictions of several models, each weighted by how much it added on held-out "
+            "folds. Kept only when it beats every simpler model by more than the folds disagree.",
             "regression",
             "sklearn.ensemble",
             "VotingRegressor",
@@ -2273,6 +2273,55 @@ def test_rows_seen_in_training(X_train, X_test, y_train, y_test) -> int:
         return 0
 
 
+def _weighted_ensemble(out_of_fold: dict[str, list], scores: dict[str, dict], y_train, task: str) -> dict | None:
+    """The weighted ensemble the candidates' out-of-fold predictions support, as a candidate the comparison can
+    score: its registry name, its members and weights, and its fold scores. None when it would be a single model
+    (every weight on one candidate), when the candidates cannot be combined, or when it fails (never a reason to
+    fail a train)."""
+    from app.services import ensembling, tuning
+
+    name = ENSEMBLE_FOR_TASK.get(task)
+    candidates = {m: folds for m, folds in out_of_fold.items() if m in scores and folds and not MODELS[m].ensemble}
+    if name is None or len(candidates) < 2:
+        return None
+    try:
+        found = ensembling.cross_validated(candidates, y_train, tuning.scoring_for(task, y_train))
+    except Exception:  # noqa: BLE001
+        logger.warning("The weighted ensemble could not be scored", exc_info=True)
+        return None
+    if found is None or len(found.weights) < 2:
+        return None
+    order = {m: i for i, m in enumerate(MODELS)}
+    members = sorted(found.weights, key=lambda m: order.get(m, 99))
+    any_score = next(iter(scores.values()))
+    return {
+        "model": name,
+        "members": [{"model": m, "weight": round(found.weights[m], 4)} for m in members],
+        "scores": {
+            "score": found.score,
+            "std": found.std,
+            "folds": any_score["folds"],
+            "repeats": any_score["repeats"],
+            "fold_scores": found.fold_scores,
+        },
+    }
+
+
+def ensemble_settings(selection: dict, model_params: dict | None, task: str) -> dict | None:
+    """The registry settings of the weighted ensemble a selection kept (#145): its members, each with the settings
+    it was scored with, and their weights. None when the selection did not keep one."""
+    note = selection.get("ensemble") or {}
+    if not note.get("kept"):
+        return None
+    settings: dict = {
+        "members": [{"model": m["model"], "params": dict((model_params or {}).get(m["model"]) or {})} for m in note["members"]],
+        "weights": [m["weight"] for m in note["members"]],
+    }
+    if task == "classification":
+        settings["voting"] = "soft"
+    return settings
+
+
 def one_standard_error_choice(scores: dict[str, dict]) -> dict:
     """Which candidate to keep when each has a cross-validated score and a spread across folds.
 
@@ -2405,10 +2454,11 @@ def choose_on_training_folds(
     else:
         used_rows = available
     scores: dict[str, dict] = {}
+    out_of_fold: dict[str, list] = {}
     for entry in ranked:
         found = tuning.score_config(
             build_for(entry["model"]), X_train, y_train, task, folds=folds, groups=groups,
-            ordered=ordered,
+            ordered=ordered, keep_predictions=True,
         )
         if found is not None:
             scores[entry["model"]] = {
@@ -2421,6 +2471,14 @@ def choose_on_training_folds(
                 "repeats": found.repeats,
                 "fold_scores": list(found.fold_scores),
             }
+            out_of_fold[entry["model"]] = list(found.predictions)
+
+    # A weighted ensemble of the candidates, chosen on their out-of-fold predictions and scored with each fold's
+    # weights chosen without that fold (#145, ensembling.py). It joins the comparison as one more candidate, the most
+    # complex, so it is kept only when it beats every simpler candidate by more than one standard error.
+    ensemble = _weighted_ensemble(out_of_fold, scores, y_train, task)
+    if ensemble is not None:
+        scores[ensemble["model"]] = ensemble["scores"]
 
     if not scores:
         return {
@@ -2438,6 +2496,13 @@ def choose_on_training_folds(
 
     pick = one_standard_error_choice(scores)
     chosen, top = pick["chosen"], pick["highest_scorer"]
+    ensemble_note = None if ensemble is None else {
+        "model": ensemble["model"],
+        "members": ensemble["members"],
+        "score": ensemble["scores"]["score"],
+        "std": ensemble["scores"]["std"],
+        "kept": chosen == ensemble["model"],
+    }
     metric = tuning.scoring_for(task, y_train)
     comparison = runner_up_comparison(scores, chosen, top)
     rule_note = None
@@ -2516,6 +2581,8 @@ def choose_on_training_folds(
         # False when no candidate beat guessing by more than its folds disagree; `chance_note` says so.
         "clear_of_chance": bool(clear) if floor is not None else None,
         "chance_note": chance_note,
+        # The weighted ensemble that was weighed with the others (#145), kept or not; None when there was none.
+        "ensemble": ensemble_note,
         "chosen_on": (
             f"cross-validated {metric} over {scores[chosen]['folds']} folds of "
             f"{'a sample of ' + format(used_rows, ',') + ' of the ' + format(available, ',') if used_rows < available else 'the'}"
@@ -2548,6 +2615,33 @@ def clip_limits(pipeline, clipped: list[str]) -> dict[str, dict]:
         column: {"lower": finite(lower), "upper": finite(upper)}
         for column, lower, upper in zip(clipped, step.lower_, step.upper_)
     }
+
+
+def _fit_candidate(name, tuned, features, X_train, y_train, X_test, y_test, task, point, used) -> dict:
+    """One candidate fitted on the training rows and scored once on the test rows, in the shape `train_candidates`
+    reports every candidate in. A failure is reported in the entry rather than raised."""
+    spec = MODELS[name]
+    try:
+        pipeline = build_pipeline(
+            name, features["numeric"], features["categorical"], tuned, features["frequent"],
+            clip=features.get("clipped"), target_encoded=features.get("target_encoded"),
+        )
+        pipeline.fit(X_train, y_train)
+        scores = evaluate(pipeline, X_test, y_test, task, point.positive_label)
+        importances = feature_importance(pipeline)
+        return {
+            "model": name, "label": spec.label, "description": spec.description, "metrics": scores,
+            "tuned_params": tuned or {}, "feature_importance": importances,
+            "column_importance": source_column_importance(importances, used),
+            "diagnostics": diagnostics.compute_diagnostics(pipeline, X_test, y_test, task, scores),
+            "pipeline": pipeline, "failed": None,
+        }
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Model %s failed to train: %s", name, exc, exc_info=True)
+        return {
+            "model": name, "label": spec.label, "description": spec.description, "metrics": {},
+            "feature_importance": [], "column_importance": [], "diagnostics": {}, "pipeline": None, "failed": str(exc),
+        }
 
 
 def train_candidates(
@@ -2817,6 +2911,23 @@ def train_candidates(
         ordered=fold_order,
         max_rows=plan["selection_rows"],
     )
+    kept_ensemble = ensemble_settings(selection, model_params, task)
+    if kept_ensemble is not None:
+        # The ensemble won the comparison (#145): fit it on the training rows like any candidate, with its members'
+        # settings and weights, so everything after this -- the test score, the charts, the saved model and the
+        # exported script -- describes it.
+        model_params = {**(model_params or {}), selection["chosen"]: kept_ensemble}
+        entry = _fit_candidate(
+            selection["chosen"], kept_ensemble, features, X_train, y_train, X_test, y_test, task, point, used
+        )
+        results.append(entry)
+        if entry["pipeline"] is not None:
+            trained.append(entry)
+        else:
+            # It could not be fitted after all: keep the best single model the comparison would otherwise have.
+            singles = {m: v for m, v in selection["scores"].items() if m != selection["chosen"]}
+            selection["chosen"] = one_standard_error_choice(singles)["chosen"]
+            selection["ensemble"]["kept"] = False
     best = next(r for r in trained if r["model"] == selection["chosen"])
     if features.get("clipped"):
         features["clip_limits"] = clip_limits(best["pipeline"], features["clipped"])

@@ -244,7 +244,7 @@ class TestTheCard:
 
         result = train(classification(), "outcome", "classification", VOTE, MEMBERS)
         card = build_model_card(session_id="s", file_name="f.csv", result=result, summary="A.", interpretation="B.")
-        assert "| Model chosen | Soft-voting ensemble (averaging logistic regression and random forest) |" in card
+        assert "| Model chosen | Ensemble (averaging logistic regression and random forest) |" in card
 
     def test_a_single_model_is_named_as_it_was(self):
         from app.services.model_card import build_model_card

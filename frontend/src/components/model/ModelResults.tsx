@@ -32,6 +32,7 @@ import { NotJudged } from "@/components/NotJudged";
 import { BeforeYouRely } from "@/components/model/BeforeYouRely";
 import { WhyThisModel } from "@/components/model/WhyThisModel";
 import type {
+  ModelSelection,
   Baseline,
   CalibrationMethod,
   CandidateResult,
@@ -321,6 +322,12 @@ function ModelComparison({ result, keys }: { result: ModelResult; keys: string[]
           <p className="rounded-md border border-sky-500/40 bg-sky-500/5 p-3 text-sm">
             {selection.rule_note}
           </p>
+        )}
+        {selection.ensemble && (
+          <EnsembleNote
+            ensemble={selection.ensemble}
+            labelOf={(m) => result.results.find((r) => r.model === m)?.label ?? m.replace(/_/g, " ")}
+          />
         )}
         {selection.method === "default_order" && (
           <p className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
@@ -878,5 +885,34 @@ export function ModelResults({
         </p>
       )}
     </div>
+  );
+}
+
+
+/** What the weighted ensemble was and whether it was kept (#145): it is weighed like any candidate, so the page says
+ * so either way, with how much each member counts. */
+function EnsembleNote({
+  ensemble,
+  labelOf,
+}: {
+  ensemble: NonNullable<ModelSelection["ensemble"]>;
+  labelOf: (model: string) => string;
+}) {
+  const parts = ensemble.members.map((m) => `${labelOf(m.model)} ${Math.round(m.weight * 100)}%`);
+  return (
+    <p className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+      {ensemble.kept ? (
+        <>
+          <strong>The chosen model is an ensemble</strong> of {parts.join(", ")}: their predictions combined with
+          those weights, picked on predictions for rows each model had not been fitted on, and it beat every simpler
+          model by more than the folds disagree.
+        </>
+      ) : (
+        <>
+          An ensemble ({parts.join(", ")}) was weighed too and not kept: it did not beat the simpler models by more
+          than the folds disagree.
+        </>
+      )}
+    </p>
   );
 }

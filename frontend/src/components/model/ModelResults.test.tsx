@@ -917,3 +917,34 @@ describe("ModelResults — when no model beats guessing (#140)", () => {
     expect(screen.queryByText(/clearly better than guessing/)).not.toBeInTheDocument();
   });
 });
+
+describe("ModelResults — the weighted ensemble (#145)", () => {
+  const withEnsemble = (kept: boolean) => {
+    const r = result({ evaluation: EVAL(1, "independent") });
+    r.selection = {
+      ...r.selection!,
+      ensemble: {
+        model: "soft_voting_classifier",
+        members: [
+          { model: "logistic_regression", weight: 0.6 },
+          { model: "random_forest_classifier", weight: 0.4 },
+        ],
+        score: 0.85,
+        std: 0.02,
+        kept,
+      },
+    };
+    return r;
+  };
+
+  it("says the chosen model is an ensemble, and how much each member counts", () => {
+    render(<ModelResults result={withEnsemble(true)} />);
+    expect(screen.getByText(/The chosen model is an ensemble/)).toBeInTheDocument();
+    expect(screen.getByText(/60%/)).toBeInTheDocument();
+  });
+
+  it("says an ensemble was weighed and not kept", () => {
+    render(<ModelResults result={withEnsemble(false)} />);
+    expect(screen.getByText(/was weighed too and not kept/)).toBeInTheDocument();
+  });
+});

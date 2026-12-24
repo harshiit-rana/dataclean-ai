@@ -935,10 +935,16 @@ def _members_text(best: dict) -> str:
     """For an ensemble, which models it averages; nothing for a single model."""
     from app.services.modeling import MODELS
 
-    members = (best.get("tuned_params") or {}).get("members") or []
+    settings = best.get("tuned_params") or {}
+    members = settings.get("members") or []
     if not members:
         return ""
     names = [MODELS[m["model"]].label.lower() if m.get("model") in MODELS else str(m.get("model")) for m in members]
+    weights = settings.get("weights")
+    if weights and len(weights) == len(names):
+        # A weighted ensemble chosen on out-of-fold predictions (#145): say how much each counts.
+        parts = [f"{name} {round(100 * float(w))}%" for name, w in zip(names, weights)]
+        return f" (combining {', '.join(parts[:-1])} and {parts[-1]})" if len(parts) > 1 else f" ({parts[0]})"
     return f" (averaging {' and '.join(names)})"
 
 

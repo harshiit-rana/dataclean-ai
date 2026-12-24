@@ -8,6 +8,8 @@ Systems:
 - `constant`: class shares or the mean, from the training fold. The floor every system must clear.
 - `random_forest`: scikit-learn's random forest, 500 trees, otherwise defaults. The other reference point.
 - `hist_gradient_boosting`: scikit-learn's histogram gradient boosting with defaults, the strong plain model.
+- `lightgbm`: LightGBM with the settings #144 tried, fitted plainly like the two above: a reference point for the
+  boosting family the app does not include (needs requirements-benchmark.txt).
 - `dataclean_train`: the app's plain train (`modeling.train_candidates` with every ordinary model for the task).
 - `dataclean_improve`: the app's improvement loop with the time budget, then the rebuild the route makes.
 - `flaml`: FLAML, an AutoML library, with the same time budget. Skipped, and said so, when it is not installed
@@ -73,7 +75,7 @@ from app.services import improvement, modeling  # noqa: E402
 
 METRICS = {"binary": "auc", "multiclass": "log_loss", "regression": "rmse"}
 HIGHER_IS_BETTER = {"auc": True, "log_loss": False, "rmse": False}
-SYSTEMS = ["constant", "random_forest", "hist_gradient_boosting", "dataclean_train", "dataclean_improve", "flaml"]
+SYSTEMS = ["constant", "random_forest", "hist_gradient_boosting", "lightgbm", "dataclean_train", "dataclean_improve", "flaml"]
 FOCUS = "dataclean_improve"  # the system the wins and losses are counted for
 IMPROVE_BUDGET = 24  # the improvement route's default number of settings tried per search
 EPS = 1e-15
@@ -202,6 +204,24 @@ run_hist_gradient_boosting = _plain_sklearn(
 )
 
 
+# The settings #144 tried in the app's registry: more, slower trees than LightGBM's defaults, with row and column
+# sampling. Not kept there (docs/benchmarks/README.md, "LightGBM"); kept here as a reference point. LightGBM comes
+# with requirements-benchmark.txt (FLAML's extras), not with the app.
+LIGHTGBM_SETTINGS = {
+    "n_estimators": 300, "learning_rate": 0.05, "num_leaves": 31, "subsample": 0.8, "subsample_freq": 1,
+    "colsample_bytree": 0.8, "random_state": 0, "verbose": -1,
+}
+
+
+def _lightgbm(categorical, kind):
+    from lightgbm import LGBMClassifier, LGBMRegressor
+
+    return (LGBMRegressor if kind == "regression" else LGBMClassifier)(**LIGHTGBM_SETTINGS)
+
+
+run_lightgbm = _plain_sklearn(_lightgbm)
+
+
 def _refit_on_whole_fold(pipeline, train: pd.DataFrame, test: pd.DataFrame, target: str, recipes_wanted: list[str],
                          withheld: list[str], kind: str) -> Prediction:
     """The configuration the app chose, refitted on every row of the training fold and asked about the test fold,
@@ -219,10 +239,25 @@ def _cost_limit() -> int | None:
     return get_settings().training_cost_limit or None
 
 
+def _candidates(task: str) -> list[str]:
+    """Every ordinary model for the task, less any named in BENCHMARK_EXCLUDE_MODELS (comma-separated): how a
+    model family's contribution is measured, the same run with and without it."""
+    left_out = {m.strip() for m in os.environ.get("BENCHMARK_EXCLUDE_MODELS", "").split(",") if m.strip()}
+    return [s.name for s in modeling.models_for_task(task) if s.name not in left_out]
+
+
+def _ensemble_switch() -> None:
+    """BENCHMARK_NO_ENSEMBLE=1 leaves the weighted ensemble (#145) out of the plain train's comparison: the same code
+    run with and without it, for its before and after on tasks it was not chosen on."""
+    if os.environ.get("BENCHMARK_NO_ENSEMBLE"):
+        modeling._weighted_ensemble = lambda *args, **kwargs: None
+
+
 def run_dataclean_train(train: pd.DataFrame, test: pd.DataFrame, target: str, kind: str, budget: float) -> Prediction:
     task = "regression" if kind == "regression" else "classification"
+    _ensemble_switch()
     result = modeling.train_candidates(
-        train, target_column=target, task=task, model_names=[s.name for s in modeling.models_for_task(task)],
+        train, target_column=target, task=task, model_names=_candidates(task),
         include_deep_diagnostics=False, cost_limit=_cost_limit(),
     )
     best = next(r for r in result["results"] if r["model"] == result["best_model"])
@@ -287,6 +322,7 @@ RUNNERS: dict[str, Callable[..., Prediction]] = {
     "constant": run_constant,
     "random_forest": run_random_forest,
     "hist_gradient_boosting": run_hist_gradient_boosting,
+    "lightgbm": run_lightgbm,
     "dataclean_train": run_dataclean_train,
     "dataclean_improve": run_dataclean_improve,
     "flaml": run_flaml,

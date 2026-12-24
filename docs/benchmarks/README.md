@@ -283,6 +283,43 @@ No system failed a fold.
 | Another-Dataset-on-used-Fiat-500 (held out) | rmse | 1930.1094 | 738.3202 | 762.4539 | 743.7459 | 743.7459 | 739.8138 |
 | miami_housing (held out) | rmse | 320712.3226 | 97339.8131 | 92227.5242 | 91855.6187 | 91855.6187 | 83191.2196 |
 
+## The weighted ensemble (#145, 24 December 2026)
+
+Every plain train now also weighs a weighted ensemble of its candidates: Caruana's greedy selection over their
+out-of-fold predictions (`ensembling.py`), scored with each fold's weights chosen on the other folds only, and kept
+only when it beats every simpler model by more than one standard error. The plain train (`dataclean_train`), 2 folds,
+the same code with the ensemble off (`BENCHMARK_NO_ENSEMBLE=1`) and on:
+
+| Tasks | Normalised mean, off → on | Median | Average rank among the three systems | Brier (classes) |
+|---|---|---|---|---|
+| Development (14) | 1.279 → 1.524 | 1.033 → 1.056 | 1.36 → 1.07 | 0.1997 → 0.1833 |
+| Held out (10) | 1.001 → 1.138 | 1.002 → 1.020 | 1.40 → 1.00 | 0.1602 → 0.1415 |
+
+Development tasks: better on Australian (AUC 0.927 → 0.934), kc1 (0.816 → 0.847), eucalyptus (log loss 0.715 →
+0.669), vehicle (0.453 → 0.412), cmc (0.986 → 0.926) and abalone (RMSE 2.277 → 2.157); the same on the other eight.
+Held-out tasks, never used to choose anything: better on qsar-biodeg (0.939 → 0.954), pc4 (0.924 → 0.935),
+ozone-level-8hr (0.955 → 0.957), steel-plates-fault (log loss 0.597 → 0.461), segment (0.101 → 0.073), yeast (1.494
+→ 1.061) and space_ga (RMSE 0.1078 → 0.1060); the same on the other three. Worse on none of the 24. The cost is the
+fits of the final ensemble's members on the training rows when it is kept; the out-of-fold predictions come from the
+fits model choice already made.
+
+## LightGBM (#144, 24 December 2026)
+
+Built as a registry family and measured on the development tasks before being kept. Fitted plainly with the settings
+tried (300 trees, learning rate 0.05, row and column sampling), it was level with scikit-learn's boosting and behind
+the random forest:
+
+| System (development, 2 folds) | Normalised mean | Median | Average rank |
+|---|---:|---:|---:|
+| random_forest | 1.000 | 1.000 | 1.93 |
+| hist_gradient_boosting | 0.777 | 0.987 | 2.14 |
+| lightgbm | 0.982 | 0.994 | 2.00 |
+
+As a candidate in the plain train it changed one task (churn, AUC 0.890 → 0.885). Inside the weighted ensemble it
+moved the mean from 1.524 to 1.526: slightly better on six tasks, worse on one, not told apart from noise. Not kept
+(ADR 0003): a new dependency and an extra install line in every exported script are not earned by that. It stays here
+as the `lightgbm` system, for when a benchmark with more rows or more categorical inputs says otherwise.
+
 ## What was not done, and why
 
 **MLE-bench** ([OpenAI, 2024](https://openai.com/index/mle-bench/)) scores AI agents on 75 Kaggle competitions by
