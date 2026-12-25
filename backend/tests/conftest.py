@@ -28,6 +28,11 @@ def _test_env(monkeypatch, tmp_path):
     """Keeps tests from touching the repo's real ./uploads dir or requiring a real
     ANTHROPIC_API_KEY, and clears the lru_cache'd Settings singleton so env overrides
     actually take effect."""
+    # Never a developer's .env: Settings reads the repo's .env and backend/.env, and a real one holds real keys and a
+    # provider choice that would turn mocked AI calls into real ones. Tests set what they need themselves.
+    from app.config import Settings
+
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
     # Development, said explicitly: the app requires session tokens unless it is told otherwise, and most tests

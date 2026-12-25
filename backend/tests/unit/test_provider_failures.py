@@ -115,3 +115,57 @@ class TestStreamSurvivesAFailure:
         ]
         assert "all_cards_complete" in frames[0]
         assert "interrupt_reached" in frames[1]
+
+
+class RateLimitError(Exception):
+    """A rate-limit error with the provider's own message, as groq's carries "try again in 10.6s"."""
+
+
+class TestWaitingOutAShortRateLimit:
+    """Free tiers allow a few thousand tokens a minute: a card refused with "try again in 10.6s" waits and is
+    written, rather than the run stopping with most cards unwritten."""
+
+    def test_the_wait_is_read_from_the_providers_message(self):
+        from app.graph.nodes.explanation_agent import _short_rate_limit_wait
+
+        groq = RateLimitError("Error code: 429 - Rate limit reached ... Please try again in 10.649s. Need more tokens?")
+        assert _short_rate_limit_wait(groq) == pytest.approx(11.649)
+        assert _short_rate_limit_wait(RateLimitError("429 try again in 1m5.2s")) is None  # over a minute
+        assert _short_rate_limit_wait(ValueError("try again in 3s")) is None  # not a rate limit
+        assert _short_rate_limit_wait(RateLimitError("429 slow down")) is None  # no wait given
+
+    @pytest.mark.asyncio
+    async def test_a_refused_card_waits_and_is_then_written(self, monkeypatch):
+        from app.graph.nodes import explanation_agent as agent
+        from app.models.graph_state import GraphState
+
+        events, slept = [], []
+        monkeypatch.setattr(agent, "get_stream_writer", lambda: events.append)
+
+        async def no_sleep(seconds):
+            slept.append(seconds)
+
+        monkeypatch.setattr(agent.asyncio, "sleep", no_sleep)
+
+        class Chunk:
+            def __init__(self, content):
+                self.content = content
+
+        class FlakyClient:
+            calls = 0
+
+            async def astream(self, _messages):
+                FlakyClient.calls += 1
+                if FlakyClient.calls == 1:
+                    raise RateLimitError("429 rate_limit_exceeded. Please try again in 2.5s.")
+                yield Chunk("FOUND: x\\nPROPOSED_ACTION: y\\nREASONING: z\\nTRADEOFF: t\\nOPERATION: none")
+
+        monkeypatch.setattr(agent, "get_llm_client", lambda *a, **k: FlakyClient())
+        issue = {"issue_id": "i1", "column_name": "plan", "issue_type": "inconsistent_format", "severity": "low",
+                 "description": "d", "stats": {}, "priority_score": 0.1}
+        state = GraphState(session_id="s", file_path="f.csv", file_name="f.csv", file_size_bytes=1, issues=[issue])
+        result = await agent.explanation_agent(state)
+        assert slept == [pytest.approx(3.5)]
+        assert len(result["suggestion_cards"]) == 1
+        assert any("Waiting 4 s" in (e.get("message") or "") for e in events)
+        assert not any(e.get("event") == "error" for e in events)

@@ -10,7 +10,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # The repo's .env (what the README says to create, and what docker compose reads) when the backend runs from
+    # backend/, as the local instructions do; a backend/.env, if there is one, wins. Without the first, a local run
+    # never saw the provider key and every AI step failed. Later files override earlier ones.
+    model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
     llm_provider: str = "anthropic"  # "anthropic" or "groq" -- see services/llm_client.py
 
@@ -22,6 +25,10 @@ class Settings(BaseSettings):
     # model name is an external dependency like any other; check `groq.Groq().models.list()` when this fails.
     groq_model: str = "openai/gpt-oss-120b"
 
+    # Where a session's progress is kept between requests: "redis" (the default; needs Redis 8) or "memory", for
+    # trying the app on a machine without Redis or Docker. Memory is lost when the backend restarts, and the separate
+    # worker cannot see it, so "memory" refuses JOB_RUNNER=worker.
+    checkpointer: str = "redis"
     redis_host: str = "localhost"
     redis_port: int = 6379
     # REDIS_TTL_SECONDS is gone (#120): checkpoints no longer expire on their own; the sweep deletes a session's

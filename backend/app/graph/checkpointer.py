@@ -30,8 +30,33 @@ logger = logging.getLogger(__name__)
 _SETUP_ATTEMPTS = 3
 
 
+class MemoryCheckpointerError(RuntimeError):
+    pass
+
+
 @asynccontextmanager
-async def build_checkpointer(settings: Settings) -> AsyncIterator[AsyncRedisSaver]:
+async def build_checkpointer(settings: Settings) -> AsyncIterator:
+    if settings.checkpointer == "memory":
+        # For trying the app without Redis: progress lives in this process and is gone when it stops.
+        if settings.job_runner == "worker":
+            raise MemoryCheckpointerError(
+                "CHECKPOINTER=memory keeps progress inside the API process, which a separate worker cannot read. "
+                "Use JOB_RUNNER=inline with it, or Redis."
+            )
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        logger.warning(
+            "CHECKPOINTER=memory: session progress is kept in this process only and is lost on restart. "
+            "Fine for trying the app; use Redis for anything else."
+        )
+        yield InMemorySaver()
+        return
+    async with _redis_checkpointer(settings) as saver:
+        yield saver
+
+
+@asynccontextmanager
+async def _redis_checkpointer(settings: Settings) -> AsyncIterator[AsyncRedisSaver]:
     # No TTL (#120). Checkpoints used to expire on their own after REDIS_TTL_SECONDS while the sweep deleted the
     # files separately, which cannot express a project kept until deleted. The sweep is now the one place that
     # decides: it deletes a session's checkpoint thread when it removes the session's folder, and never touches a

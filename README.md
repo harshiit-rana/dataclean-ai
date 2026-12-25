@@ -58,12 +58,22 @@ Two larger ones go further:
 
 **Backend:**
 ```bash
+cp .env.example .env    # at the repo root; add your provider key. The backend reads it from backend/ too.
 cd backend
 python -m venv .venv && .venv\Scripts\activate  # or source .venv/bin/activate on macOS/Linux
 pip install -r requirements.txt
-# Redis 8.0+ must be running locally (redis:8-alpine via Docker is the easiest way)
+# Either Redis 8.0+ running locally (redis:8-alpine via Docker is the easiest way), or, to try the app without it:
+#   set CHECKPOINTER=memory      (PowerShell: $env:CHECKPOINTER="memory"; bash: export CHECKPOINTER=memory)
 uvicorn app.main:app --reload
 ```
+
+`CHECKPOINTER=memory` keeps each session's progress inside the backend process instead of Redis: everything works,
+but a restart forgets sessions in progress (their files stay), and it cannot be used with a separate worker. For
+anything beyond trying the app, use Redis. On Windows the PDF report needs GTK (WeasyPrint's dependency); without
+it the Markdown report is still written, and the Docker image includes it.
+
+On a provider's free tier the suggestion cards may hit a per-minute limit: when the provider asks for a wait of a
+minute or less, the app waits and carries on, and the page says it is waiting.
 
 Without Docker, long work runs inside the API process (`JOB_RUNNER=inline`, the default), recorded as jobs on disk
 like the worker's. To run it in a separate process instead, set `JOB_RUNNER=worker` and start

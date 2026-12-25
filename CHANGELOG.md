@@ -27,12 +27,21 @@ Versions follow [semantic versioning](https://semver.org). The version is set in
 - **Probabilities corrected automatically when it helps** (#146): one temperature, checked on out-of-fold
   predictions; never changes an answer. Many-class results report log loss.
 - **Two sample files to try** on the upload page, for anyone without a file to hand.
+- **Try it without Redis**: `CHECKPOINTER=memory` keeps session progress in the backend process.
+- **Free-tier rate limits are waited out**: a suggestion card refused with a wait of a minute or less waits and
+  carries on.
 - **JSON uploads** (#169): an array of records or JSON Lines, flattened one level, turned into CSV at upload.
 - **A data dictionary** (#166), **file comparison** (#167) and **cleaning recipes** (#168).
 - **A workspace** (#164): a sidebar and a dashboard for the signed-in app.
 - **Compare fixes before choosing one** (#165): each alternative for a finding run on a copy, side by side.
 - **Data contracts** (#162): save what a good file looks like and check new files against it, line by line.
 - **Excel uploads** (#163): an .xlsx workbook is turned into CSV at upload, with the same limits.
+
+### Fixed
+
+- Run from `backend/` as the local instructions say, the backend did not read the repo's `.env`, so every AI step
+  failed for want of a key. It reads the repo's `.env` and then `backend/.env`.
+- A provider model that no longer exists is reported as a setting to change (`CLAUDE_MODEL` / `GROQ_MODEL`).
 
 ### Changed
 

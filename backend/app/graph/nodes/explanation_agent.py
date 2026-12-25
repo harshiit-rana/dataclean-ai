@@ -7,6 +7,8 @@ via card_complete once the model finishes.
 
 from __future__ import annotations
 
+import asyncio
+import re
 import logging
 import uuid
 
@@ -49,7 +51,30 @@ def _readable_failure(exc: Exception, written: int, total: int) -> str:
             f"{got} Wait for the limit to reset and run the review again for the rest, or "
             f"switch provider in .env."
         )
+    if "model_not_found" in text or ("NotFound" in type(exc).__name__ and "model" in text):
+        # A model the provider has retired or never offered: a setting to change, not a fault to retry.
+        return (
+            f"{got} The AI provider has no model with the name this server is set to use. Set CLAUDE_MODEL or "
+            f"GROQ_MODEL in .env to a current model (.env.example lists one), restart, and run the review again."
+        )
     return f"{got} The provider reported: {text[:250]}"
+
+
+# How often one card waits out a provider's per-minute limit, and the longest wait it accepts (seconds).
+RATE_LIMIT_RETRIES = 3
+RATE_LIMIT_MAX_WAIT = 60.0
+
+
+def _short_rate_limit_wait(exc: Exception) -> float | None:
+    """The wait a rate-limit error asks for, plus a second, when it is a minute or less; None otherwise."""
+    text = str(exc)
+    if not ("RateLimit" in type(exc).__name__ or "429" in text or "rate_limit" in text):
+        return None
+    match = re.search(r"try again in (?:(\d+)m)?([0-9.]+)s", text)
+    if not match:
+        return None
+    seconds = float(match.group(1) or 0) * 60 + float(match.group(2))
+    return seconds + 1.0 if seconds <= RATE_LIMIT_MAX_WAIT else None
 
 
 async def explanation_agent(state: GraphState) -> dict:
@@ -71,12 +96,25 @@ async def explanation_agent(state: GraphState) -> dict:
 
         full_text = ""
         try:
-            async for chunk in client.astream(messages):
-                delta = chunk.content if isinstance(chunk.content, str) else ""
-                if not delta:
-                    continue
-                full_text += delta
-                writer({"event": "card_chunk", "card_id": card_id, "chunk": delta})
+            for attempt in range(RATE_LIMIT_RETRIES + 1):
+                try:
+                    async for chunk in client.astream(messages):
+                        delta = chunk.content if isinstance(chunk.content, str) else ""
+                        if not delta:
+                            continue
+                        full_text += delta
+                        writer({"event": "card_chunk", "card_id": card_id, "chunk": delta})
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    # A free tier's per-minute limit asks for a few seconds' wait: wait and carry on, rather than
+                    # stop with most cards unwritten. Only before any text of this card was sent, so nothing is
+                    # shown twice; a longer wait, or a third refusal, stops as before.
+                    wait = _short_rate_limit_wait(exc)
+                    if wait is None or full_text or attempt == RATE_LIMIT_RETRIES:
+                        raise
+                    writer({"event": "agent_start", "agent": "explanation_agent",
+                            "message": f"Waiting {wait:.0f} s for the AI provider's rate limit, then carrying on..."})
+                    await asyncio.sleep(wait)
         except Exception as exc:  # noqa: BLE001 -- one failure must not lose the whole run
             # Almost always a rate limit, and the next call would hit it too. Stop here and
             # hand back the cards already written: reviewing four fixes beats reviewing none,

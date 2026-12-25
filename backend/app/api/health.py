@@ -46,10 +46,15 @@ async def _redis_answers(url: str) -> bool:
 
 @router.get("/health/ready")
 async def ready(request: Request) -> JSONResponse:
+    settings = get_settings()
+    redis_state = (
+        "not used" if settings.checkpointer == "memory"
+        else "ok" if await _redis_answers(settings.redis_url) else "unreachable"
+    )
     checks = {
-        "redis": "ok" if await _redis_answers(get_settings().redis_url) else "unreachable",
+        "redis": redis_state,
         "graph": "ok" if getattr(request.app.state, "graph", None) is not None else "not built",
     }
-    ready_now = all(v == "ok" for v in checks.values())
+    ready_now = all(v in ("ok", "not used") for v in checks.values())
     return JSONResponse(status_code=200 if ready_now else 503,
                         content={"status": "ready" if ready_now else "not ready", **checks})
