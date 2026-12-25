@@ -324,6 +324,11 @@ Better on Australian, kc1, eucalyptus, cmc and abalone, the same on eight, worse
 worse on the test rows, a keep-rule decision rather than the combining. The app runs the loop without a time limit
 unless one is asked for, so every round runs there.
 
+On the ten held-out tasks, never used to choose anything (60 s, 2 folds), the loop and the plain train now give the
+same model on every task: normalised mean 1.138 for both, against 1.000 for the random forest, which both beat on 7
+tasks and tie on 3. At this budget the loop's searches add nothing the plain train has not already found; before the
+change it could end below it.
+
 ## Probabilities corrected with a temperature (#146, 24 December 2026)
 
 When nothing was asked for, the plain train now checks whether one temperature (dividing the chosen model's
