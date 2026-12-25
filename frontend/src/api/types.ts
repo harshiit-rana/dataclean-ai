@@ -36,7 +36,7 @@ export interface UploadResponse {
   columns: string[];
   /** Set when the upload was an Excel workbook, turned into CSV at upload (#163). */
   converted_from?: {
-    format: "xlsx";
+    format: "xlsx" | "json" | "jsonl";
     sheet: string;
     sheets: string[];
     formulas_without_values: number;

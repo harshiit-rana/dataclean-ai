@@ -156,6 +156,11 @@ a test asserting the original is byte-identical after a run.
 
 ## Data health and column profiles
 
+**Files it reads.** CSV, Excel workbooks (.xlsx, the first sheet, #163) and JSON (an array of records or JSON
+Lines, nested objects flattened one level, #169). Workbooks and JSON are turned into CSV at upload, so the limits on
+size, rows, columns and cell length are the same for all three; a workbook with macros, or one that would expand to
+far more than its size, is refused before it is opened. The upload page also offers two sample files.
+
 **Data health (#157).** The review page opens with the file's health in four measured parts, each a plain share of
 cells or rows with its formula shown: completeness (filled cells), uniqueness (rows that are not an exact copy),
 validity (values that read as their column's type, for columns that have one) and consistency (text written the way

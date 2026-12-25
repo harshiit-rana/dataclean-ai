@@ -60,7 +60,7 @@ Two architectural decisions worth knowing about:
 
 ### The cleaning path
 
-**Upload and goal.** CSV up to 50 MB, non-UTF-8 detected and converted. You state your use
+**Upload and goal.** CSV, Excel (.xlsx, #163) or JSON (records or JSON Lines, #169) up to 50 MB, the latter two turned into CSV at upload; non-UTF-8 detected and converted. You state your use
 case, what the cleaned data should look like, which columns matter most, how aggressive to be
 — and optionally the column you're predicting.
 

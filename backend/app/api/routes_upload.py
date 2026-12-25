@@ -33,7 +33,8 @@ async def upload_csv(
 ) -> UploadResponse:
     name = (file.filename or "").lower()
     is_workbook = name.endswith(".xlsx")
-    if not (name.endswith(".csv") or is_workbook):
+    is_json = name.endswith(".json") or name.endswith(".jsonl")
+    if not (name.endswith(".csv") or is_workbook or is_json):
         raise UnsupportedFileTypeError()
 
     raw_bytes = await file.read()
@@ -56,6 +57,18 @@ async def upload_csv(
             "sheets": converted.sheets,
             "formulas_without_values": converted.formulas_without_values,
         }
+
+    if is_json:
+        # Records or JSON Lines, flattened one level and turned into CSV the same way (#169).
+        from app.services import spreadsheet_import
+
+        converted = await asyncio.to_thread(
+            spreadsheet_import.json_to_csv, raw_bytes, max_rows=settings.max_rows, max_columns=settings.max_columns,
+            lines=name.endswith(".jsonl"),
+        )
+        raw_bytes = converted.csv_bytes
+        converted_from = {"format": "jsonl" if name.endswith(".jsonl") else "json", "sheet": "", "sheets": [],
+                          "formulas_without_values": 0}
 
     df = read_csv_bytes(raw_bytes)  # raises EmptyFileError / UnparseableCSVError / HeaderOnlyFileError
 

@@ -121,3 +121,55 @@ def to_csv(raw: bytes, *, max_rows: int, max_columns: int, sheet: str | None = N
     finally:
         values_book.close()
         formula_book.close()
+
+
+# --- JSON (#169) -------------------------------------------------------------------------------------------------
+# An array of records, an object holding one ({"data": [...]}, or the first list of records it has), or JSON Lines
+# (one record per line). Nested objects are flattened one level ("address.city"); anything deeper, or values that are
+# lists, are kept as their JSON text so nothing is silently lost. The result is the same CSV a CSV upload would be.
+
+
+def _records(raw: bytes, is_lines: bool) -> list:
+    import json
+
+    text = raw.decode("utf-8-sig", errors="strict")
+    if is_lines:
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+    data = json.loads(text)
+    if isinstance(data, dict):
+        lists = [v for v in data.values() if isinstance(v, list) and v and all(isinstance(r, dict) for r in v)]
+        if not lists:
+            raise SpreadsheetError("This JSON has no list of records to read as rows.")
+        data = data["data"] if isinstance(data.get("data"), list) else lists[0]
+    if not isinstance(data, list):
+        raise SpreadsheetError("This JSON is not a list of records.")
+    return data
+
+
+def json_to_csv(raw: bytes, *, max_rows: int, max_columns: int, lines: bool = False) -> Converted:
+    """A JSON array of records, or JSON Lines, as CSV bytes, refused when it is over the limits or not tabular."""
+    import json
+
+    import pandas as pd
+
+    try:
+        records = _records(raw, lines)
+    except (UnicodeDecodeError, ValueError) as exc:
+        if isinstance(exc, SpreadsheetError):
+            raise
+        raise SpreadsheetError("This isn't valid JSON. Check the file, or save it as CSV.") from exc
+    if not records:
+        raise SpreadsheetError("The JSON holds no records.")
+    if len(records) > max_rows:
+        raise SpreadsheetError(f"The file has more than {max_rows:,} records, the most this app reads.")
+    if not all(isinstance(r, dict) for r in records):
+        raise SpreadsheetError("Every record has to be an object with named fields.")
+    frame = pd.json_normalize(records, max_level=1)
+    for column in frame.columns:
+        if frame[column].map(lambda v: isinstance(v, (list, dict))).any():
+            frame[column] = frame[column].map(lambda v: json.dumps(v) if isinstance(v, (list, dict)) else v)
+    if frame.shape[1] > max_columns:
+        raise SpreadsheetError(f"The records have more than {max_columns:,} fields, the most this app reads.")
+    out = io.StringIO()
+    frame.to_csv(out, index=False, lineterminator="\n")
+    return Converted(out.getvalue().encode("utf-8"), "", [], int(len(frame)), int(frame.shape[1]), 0)

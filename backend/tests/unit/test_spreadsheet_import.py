@@ -91,3 +91,35 @@ def test_uploading_a_workbook_starts_a_session_like_a_csv():
     assert body["converted_from"]["sheet"] == "Data"
     refused = client.post("/api/upload", files={"file": ("old.xls", io.BytesIO(b"x"), "application/vnd.ms-excel")})
     assert refused.status_code == 400 and ".xlsx" in refused.json()["detail"]
+
+
+class TestJson:
+    def test_an_array_of_records_flattened_one_level(self):
+        raw = b'[{"id": 1, "address": {"city": "Leeds", "geo": {"lat": 53.8}}, "tags": ["a", "b"]}, {"id": 2, "address": {"city": "York"}}]'
+        converted = spreadsheet_import.json_to_csv(raw, max_rows=10, max_columns=10)
+        lines = converted.csv_bytes.decode().splitlines()
+        assert {"id", "address.city", "tags"} <= set(lines[0].split(","))
+        assert "Leeds" in lines[1] and '[""a"", ""b""]' in lines[1]  # a list kept as its JSON, not dropped
+        assert converted.rows == 2
+
+    def test_records_under_a_key_and_json_lines(self):
+        assert spreadsheet_import.json_to_csv(b'{"meta": 1, "data": [{"a": 1}]}', max_rows=5, max_columns=5).rows == 1
+        assert spreadsheet_import.json_to_csv(b'{"a": 1}\n{"a": 2}\n', max_rows=5, max_columns=5, lines=True).rows == 2
+
+    @pytest.mark.parametrize("raw,message", [
+        (b"not json", "valid JSON"), (b'{"a": 1}', "no list of records"), (b"[1, 2, 3]", "object with named fields"),
+        (b"[]", "no records"),
+    ])
+    def test_what_is_not_tabular_is_refused_with_a_reason(self, raw, message):
+        with pytest.raises(spreadsheet_import.SpreadsheetError, match=message):
+            spreadsheet_import.json_to_csv(raw, max_rows=5, max_columns=5)
+
+    def test_over_the_row_limit_is_refused(self):
+        with pytest.raises(spreadsheet_import.SpreadsheetError, match="more than 2 records"):
+            spreadsheet_import.json_to_csv(b'[{"a":1},{"a":2},{"a":3}]', max_rows=2, max_columns=5)
+
+    def test_uploading_json_starts_a_session(self):
+        client = TestClient(app)
+        response = client.post("/api/upload", files={"file": ("r.json", io.BytesIO(b'[{"id":1,"plan":"basic"},{"id":2,"plan":"pro"}]'), "application/json")})
+        assert response.status_code == 200, response.text
+        assert response.json()["columns"] == ["id", "plan"] and response.json()["converted_from"]["format"] == "json"

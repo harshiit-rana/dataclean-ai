@@ -39,7 +39,7 @@ export function UploadPage() {
 
   const handleSubmit = async (goal: GoalContext) => {
     if (!upload) {
-      setError("Choose a CSV or Excel file first.");
+      setError("Choose a CSV, Excel or JSON file first.");
       return;
     }
     setSubmitting(true);
@@ -76,7 +76,7 @@ export function UploadPage() {
           {upload && (
             <p className="mt-2 text-xs text-muted-foreground">
               {upload.row_count.toLocaleString()} rows, {upload.column_count} columns.
-              {upload.converted_from && (
+              {upload.converted_from?.format === "xlsx" && (
                 <>
                   {" "}Read from the sheet “{upload.converted_from.sheet}”
                   {upload.converted_from.sheets.length > 1 &&
