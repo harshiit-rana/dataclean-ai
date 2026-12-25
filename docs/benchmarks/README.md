@@ -365,6 +365,29 @@ moved the mean from 1.524 to 1.526: slightly better on six tasks, worse on one, 
 (ADR 0003): a new dependency and an extra install line in every exported script are not earned by that. It stays here
 as the `lightgbm` system, for when a benchmark with more rows or more categorical inputs says otherwise.
 
+## Against FLAML after the ensemble (25 December 2026)
+
+The weekly run of 20 December had FLAML failing 34 of 48 folds (scikit-learn 1.10 removed an argument its two
+linear learners pass), which made the app look far ahead; that was crashes. Fixed (FLAML gets its tree learners on
+scikit-learn 1.10 and later), then both suites rerun on a GitHub runner (4 CPUs, 120 s, 2 folds), and the
+development tasks on the laptop with full FLAML (scikit-learn 1.9.1).
+
+| Suite | App (plain train) mean / median | FLAML mean / median | App vs FLAML win / tie / loss | Brier, app / FLAML |
+|---|---|---|---|---|
+| TabArena, 28 held out, 19 Nov | 0.961 / 1.015 | 1.069 / 1.036 | 1 / 8 / 19 (behind, p = 0.0005) | 0.153 / 0.121 |
+| TabArena, 28 held out, now | 1.064 / 1.031 (loop 1.090) | 1.058 / 1.038 | 4 / 13 / 11 (p = 0.36) | 0.130 / 0.118 |
+| AMLB, 10 held out | 1.138 / 1.020 | 1.137 / 1.030 | 2 / 6 / 2 | 0.141 / 0.148 |
+| AMLB, 14 development, laptop, full FLAML | 1.525 / 1.056, rank 1.21 | 1.675 / 1.043, rank 2.07 | better on 12 of 14 | 0.182 / 0.183 |
+
+![Critical-difference diagram, TabArena, 25 December 2026](tabarena-cd.svg)
+
+**What it says.** On held-out tasks the app has gone from behind FLAML by more than chance to level with it: no
+difference the paired test can find (p = 0.36), median 0.004 behind, mean ahead. It is ahead of the forest, plain
+gradient boosting and LightGBM by more than chance (p < 0.002). It is not ahead of FLAML. Where FLAML still wins:
+**regression**, better on 5 of TabArena's 6 (concrete, insurance, airfoil, Miami housing, fish toxicity), and
+**probabilities**, Brier 0.130 against 0.118 on TabArena. FLAML's mean on the development tasks is lifted by cmc,
+where the forest is barely above the constant and any gain is magnified by the normalisation; read the median.
+
 ## CatBoost (#144, 25 December 2026)
 
 Measured the same way as LightGBM. On its own, with its defaults and its own handling of text categories (the
