@@ -3,3 +3,5 @@
 # skipped. FLAML's own extras bring LightGBM and XGBoost, which the app does not use either.
 -r requirements.txt
 flaml[automl]>=2.7,<3
+# CatBoost: the `catboost` reference system (#144). Measured inside the app and not kept (docs/benchmarks).
+catboost>=1.2,<2

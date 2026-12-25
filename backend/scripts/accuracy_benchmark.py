@@ -8,6 +8,7 @@ Systems:
 - `constant`: class shares or the mean, from the training fold. The floor every system must clear.
 - `random_forest`: scikit-learn's random forest, 500 trees, otherwise defaults. The other reference point.
 - `hist_gradient_boosting`: scikit-learn's histogram gradient boosting with defaults, the strong plain model.
+- `catboost`: CatBoost with its defaults and its own handling of text categories (#144), a reference point.
 - `lightgbm`: LightGBM with the settings #144 tried, fitted plainly like the two above: a reference point for the
   boosting family the app does not include (needs requirements-benchmark.txt).
 - `dataclean_train`: the app's plain train (`modeling.train_candidates` with every ordinary model for the task).
@@ -75,7 +76,7 @@ from app.services import improvement, modeling  # noqa: E402
 
 METRICS = {"binary": "auc", "multiclass": "log_loss", "regression": "rmse"}
 HIGHER_IS_BETTER = {"auc": True, "log_loss": False, "rmse": False}
-SYSTEMS = ["constant", "random_forest", "hist_gradient_boosting", "lightgbm", "dataclean_train", "dataclean_improve", "flaml"]
+SYSTEMS = ["constant", "random_forest", "hist_gradient_boosting", "lightgbm", "catboost", "dataclean_train", "dataclean_improve", "flaml"]
 FOCUS = "dataclean_improve"  # the system the wins and losses are counted for
 IMPROVE_BUDGET = 24  # the improvement route's default number of settings tried per search
 EPS = 1e-15
@@ -222,6 +223,30 @@ def _lightgbm(categorical, kind):
 run_lightgbm = _plain_sklearn(_lightgbm)
 
 
+
+def run_catboost(train: pd.DataFrame, test: pd.DataFrame, target: str, kind: str, budget: float) -> Prediction:
+    """CatBoost with its defaults (1,000 trees, learning rate set from the data) and its own handling of text
+    categories (ordered target statistics), which is what it is known for: a reference point for #144. Text blanks
+    are one more category; number blanks are left for CatBoost, which handles them itself. Benchmark only."""
+    from catboost import CatBoostClassifier, CatBoostRegressor
+
+    X, y = _split_xy(train, target)
+    X_test = test.drop(columns=[target])
+    text = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c])]
+
+    def prepared(frame: pd.DataFrame) -> pd.DataFrame:
+        out = frame.copy()
+        for c in text:
+            out[c] = out[c].astype(object).where(out[c].notna(), "<blank>").astype(str)
+        return out
+
+    model = (CatBoostRegressor if kind == "regression" else CatBoostClassifier)(
+        random_seed=0, verbose=0, thread_count=-1, allow_writing_files=False,
+        loss_function={"regression": "RMSE", "binary": "Logloss", "multiclass": "MultiClass"}[kind],
+    )
+    model.fit(prepared(X), y, cat_features=text)
+    return _predict(model, prepared(X_test), kind)
+
 def _refit_on_whole_fold(pipeline, train: pd.DataFrame, test: pd.DataFrame, target: str, recipes_wanted: list[str],
                          withheld: list[str], kind: str) -> Prediction:
     """The configuration the app chose, refitted on every row of the training fold and asked about the test fold,
@@ -337,6 +362,7 @@ RUNNERS: dict[str, Callable[..., Prediction]] = {
     "random_forest": run_random_forest,
     "hist_gradient_boosting": run_hist_gradient_boosting,
     "lightgbm": run_lightgbm,
+    "catboost": run_catboost,
     "dataclean_train": run_dataclean_train,
     "dataclean_improve": run_dataclean_improve,
     "flaml": run_flaml,

@@ -365,6 +365,25 @@ moved the mean from 1.524 to 1.526: slightly better on six tasks, worse on one, 
 (ADR 0003): a new dependency and an extra install line in every exported script are not earned by that. It stays here
 as the `lightgbm` system, for when a benchmark with more rows or more categorical inputs says otherwise.
 
+## CatBoost (#144, 25 December 2026)
+
+Measured the same way as LightGBM. On its own, with its defaults and its own handling of text categories (the
+`catboost` system), it was the strongest single model here, though not told apart from the others on 14 tasks:
+
+| System (development, 2 folds) | Normalised mean | Median | Average rank | Brier (classes) |
+|---|---:|---:|---:|---:|
+| random_forest | 1.000 | 1.000 | 2.50 | 0.1979 |
+| hist_gradient_boosting | 0.777 | 0.987 | 3.00 | 0.2067 |
+| lightgbm | 0.960 | 0.978 | 2.50 | 0.2072 |
+| catboost | 1.012 | 1.014 | 2.07 | 0.1927 |
+
+Added to the app's registry as a candidate (500 trees, behind the app's own preprocessing) and weighed by the plain
+train with the weighted ensemble, it changed almost nothing: normalised mean 1.525 to 1.522, median 1.056 both,
+Brier 0.1819 to 0.1813. The ensemble already combines the forest, extra trees and gradient boosting to the same
+effect. Not kept (ADR 0003): a dependency of about 100 MB, and an install line in every exported script, for no
+measured gain. It stays here as the `catboost` system (installed by requirements-benchmark.txt), for a benchmark
+with more rows or more text categories, where its own category handling would count for more.
+
 ## What was not done, and why
 
 **MLE-bench** ([OpenAI, 2024](https://openai.com/index/mle-bench/)) scores AI agents on 75 Kaggle competitions by
