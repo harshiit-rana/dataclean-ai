@@ -285,6 +285,13 @@ def run_dataclean_improve(train: pd.DataFrame, test: pd.DataFrame, target: str, 
     return _refit_on_whole_fold(chosen["pipeline"], train, test, target, recipes, withheld, kind)
 
 
+def _sklearn_version() -> tuple[int, int]:
+    import sklearn
+
+    major, minor = sklearn.__version__.split(".")[:2]
+    return int(major), int("".join(ch for ch in minor if ch.isdigit()) or 0)
+
+
 def flaml_available() -> bool:
     try:
         import flaml.automl  # noqa: F401
@@ -309,10 +316,16 @@ def run_flaml(train: pd.DataFrame, test: pd.DataFrame, target: str, kind: str, b
     both = prepared(pd.concat([X, X_test]))
     X, X_test = both.iloc[: len(X)], both.iloc[len(X):]
     automl = AutoML()
+    extra = {}
+    if _sklearn_version() >= (1, 10) and kind != "regression":
+        # scikit-learn 1.10 removed LogisticRegression's n_jobs, which FLAML 2.8 still passes to its two linear
+        # learners (lrl1, lrl2), so every fold where its search reached one crashed: 34 of 48 folds in the
+        # 20 December run. Its tree learners, where nearly all of its wins come from, are kept as they are.
+        extra["estimator_list"] = ["lgbm", "rf", "xgboost", "extra_tree", "xgb_limitdepth"]
     automl.fit(
         X, y, task="regression" if kind == "regression" else "classification", time_budget=budget,
         metric={"binary": "roc_auc", "multiclass": "log_loss", "regression": "rmse"}[kind],
-        seed=0, verbose=0,
+        seed=0, verbose=0, **extra,
     )
     if kind == "regression":
         return Prediction(values=np.asarray(automl.predict(X_test), dtype=float))
