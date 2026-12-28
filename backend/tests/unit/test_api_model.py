@@ -156,6 +156,13 @@ class TestPlan:
         stored = client.get(f"/api/model/{session_id}/result").json()
         settings = stored["improvement"]["settings"]
         for key, value in settings.items():
+            if key == "members":
+                # A kept ensemble (a top one is kept since 28 Dec 2026) writes its members as scikit-learn's
+                # estimators=[(name, model), ...], each with its own settings.
+                assert "estimators=[" in script
+                for member in value:
+                    assert repr(member["model"]) in script, f"member {member['model']} is missing from the script"
+                continue
             assert f"{key}=" in script, f"{key} is missing from the script"
             assert repr(value) in script
 
@@ -359,7 +366,11 @@ class TestTraining:
             f"/api/model/{_session()}/train",
             json={"excluded_columns": ["employee_id"], "include_deep_diagnostics": False},
         ).json()
-        assert [r["model"] for r in result["results"]] == [m.name for m in modeling.models_for_task("classification")]
+        singles = [r["model"] for r in result["results"] if not modeling.MODELS[r["model"]].ensemble]
+        assert singles == [m.name for m in modeling.models_for_task("classification")]
+        # A weighted ensemble that scored best is kept and listed after them (28 Dec 2026), never instead of them.
+        extra = [r["model"] for r in result["results"] if modeling.MODELS[r["model"]].ensemble]
+        assert extra in ([], [modeling.ENSEMBLE_FOR_TASK["classification"]])
 
     def test_excluding_everything_is_a_422_not_a_500(self):
         response = client.post(
