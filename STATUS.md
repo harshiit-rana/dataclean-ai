@@ -683,6 +683,9 @@ the answer the page and the card say which model scored highest and why the simp
 when it did not, they say nothing. The improvement loop's starting family uses the same rule, so
 a train and a search cannot begin from different models on the same evidence. It reads fold scores
 only, and a test flips every held-out answer to show the choice does not move.
+Since 28 December 2026 a weighted ensemble that scores best is kept rather than handed back to a simpler member:
+its score is already held out, and handing it back cost accuracy on the development tasks (docs/benchmarks, "A top
+ensemble is kept"). Between single models the rule is unchanged.
 
 **Saying when two models cannot be told apart.** One winner in a table reads as a ranking whether
 or not the evidence separates the models. Every candidate is cross-validated on the same folds, so

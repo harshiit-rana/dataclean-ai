@@ -213,3 +213,39 @@ class TestTheImprovementLoopStartsFromTheSamePlace:
         assert start["detail"]["chosen"] == "logistic_regression"
         assert start["detail"]["highest_scorer"] == "random_forest_classifier"
         assert start["detail"]["rule"] == "one_standard_error"
+
+
+class TestATopEnsemble:
+    """A weighted ensemble that scores best is kept: its score is held out already, and handing it back to a
+    simpler member within one standard error cost accuracy on the development tasks (1.53% to 0.94% regret on
+    numeric targets)."""
+
+    def test_a_top_ensemble_is_kept_even_within_one_standard_error_of_a_simpler_model(self):
+        pick = modeling.one_standard_error_choice({
+            "random_forest_regressor": {"score": 0.8755, "std": 0.03, "folds": 5},
+            "averaging_regressor": {"score": 0.8845, "std": 0.03, "folds": 5},
+        })
+        assert pick["chosen"] == "averaging_regressor"
+        assert pick["rule"] == "highest_score"
+
+    def test_an_ensemble_that_is_not_top_changes_nothing_between_single_models(self):
+        pick = modeling.one_standard_error_choice({
+            "linear_regression": {"score": 0.840, "std": 0.03, "folds": 5},
+            "random_forest_regressor": {"score": 0.842, "std": 0.03, "folds": 5},
+            "averaging_regressor": {"score": 0.841, "std": 0.03, "folds": 5},
+        })
+        assert pick["chosen"] == "linear_regression" and pick["rule"] == "one_standard_error"
+
+    def test_a_top_single_model_still_gives_way_to_a_simpler_one(self):
+        pick = modeling.one_standard_error_choice(
+            scores(logistic_regression=(0.840, 0.03), random_forest_classifier=(0.842, 0.03))
+        )
+        assert pick["chosen"] == "logistic_regression"
+
+
+def test_a_kept_ensemble_is_not_said_to_have_no_randomness():
+    found = modeling.seed_stability(
+        {"method": "cross_validation", "chosen": "soft_voting_classifier", "scores": {}}, None, [], [], "classification"
+    )
+    assert found["applicable"] is False
+    assert "no randomness" not in found["reason"] and "Not checked for the ensemble" in found["reason"]

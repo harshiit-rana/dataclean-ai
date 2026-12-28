@@ -25,7 +25,6 @@ import pandas as pd
 import pytest
 
 from app.services import (
-    diagnostics,
     features as feature_recipes,
     improvement,
     ml_readiness,
@@ -377,7 +376,10 @@ class TestCheckingTheChoiceAgainstOtherSeeds:
     """Refitting the chosen model with other seeds is done on the training folds. Flip every
     held-out answer and the seeds, the scores, the spread and the verdict on them must not move."""
 
-    def test_the_seed_check_is_unmoved(self, learnable, flipped_test_answers):
+    def test_the_seed_check_is_unmoved(self, learnable, flipped_test_answers, monkeypatch):
+        # A top ensemble is kept (and not seed-checked); the check is tested on a single random model.
+        monkeypatch.setattr(modeling, "_weighted_ensemble", lambda *args, **kwargs: None)
+
         def check():
             return modeling.train_candidates(
                 learnable, target_column="outcome", task="classification",

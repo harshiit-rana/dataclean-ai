@@ -388,6 +388,39 @@ gradient boosting and LightGBM by more than chance (p < 0.002). It is not ahead 
 **probabilities**, Brier 0.130 against 0.118 on TabArena. FLAML's mean on the development tasks is lifted by cmc,
 where the forest is barely above the constant and any gain is magnified by the normalisation; read the median.
 
+## A top ensemble is kept (28 December 2026)
+
+TabArena left the app behind FLAML on 5 of its 6 regressions; the AMLB development set's four could not show that
+gap (the app is ahead of FLAML on them). A second development set of eight other AMLB regression tasks
+(`--suite regression_dev`, fixed before any score was seen) does: FLAML ahead on 5 of 7 (sensory left out: the mean
+beats every model on one fold).
+
+Why, measured rather than guessed: every candidate's fold scores and its score on the test rows were recorded on
+all 22 development tasks (44 folds), and seven selection rules were replayed on them. The one-standard-error rule
+handed a top-scoring weighted ensemble back to a simpler member in 25 of the 44 folds, and that cost accuracy:
+
+| Rule | Regret, regression_dev | AMLB classes | AMLB regression |
+|---|---:|---:|---:|
+| one standard error, as before | 1.53% | 0.41% | 1.35% |
+| standard error of the fold-by-fold difference | 3.35% | 0.28% | 1.14% |
+| as before, but a top ensemble is kept | **0.94%** | **0.11%** | **0.82%** |
+
+(Regret: how much worse the kept model did on the test rows than the best candidate, as a share of the best.) The
+fold-by-fold standard error, tried first, was the worst on numeric targets: a model whose fold scores swing widely
+has widely swinging differences too, and it let plain ridge regression (fold score -0.56 against 0.35) through.
+The app now keeps a weighted ensemble that scores best; its score is already held out, since each fold's weights are
+chosen on the other folds. Between single models the rule is unchanged. This reverses #145's "kept only when it
+beats every simpler model by more than one standard error".
+
+| Plain train, 2 folds | Before | After |
+|---|---|---|
+| AMLB development (14): mean / median / Brier | 1.525 / 1.056 / 0.1819 | 1.532 / 1.057 / 0.1809 |
+| regression_dev (7): mean / median | 1.095 / 1.026 | 1.097 / 1.041 |
+
+Better on Australian, blood-transfusion, credit-g, churn, boston, SAT11 and house_16H; worse on none. FLAML is still
+ahead on 5 of the 7 regression_dev tasks (mean 1.091, median 1.060), and plain gradient boosting alone has a higher
+median there (1.073) than either: the app's boosting is the next gap.
+
 ## CatBoost (#144, 25 December 2026)
 
 Measured the same way as LightGBM. On its own, with its defaults and its own handling of text categories (the

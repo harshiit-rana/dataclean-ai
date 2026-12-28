@@ -39,6 +39,10 @@ Versions follow [semantic versioning](https://semver.org). The version is set in
 
 ### Fixed
 
+- A weighted ensemble that scored best in cross-validation was usually handed back to a simpler model within one
+  standard error, which did worse on the test rows; it is now kept (regret 1.53% to 0.94% on numeric targets).
+- The seed check said an ensemble's fit "has no randomness"; it now says the check was not run for it.
+
 - Run from `backend/` as the local instructions say, the backend did not read the repo's `.env`, so every AI step
   failed for want of a key. It reads the repo's `.env` and then `backend/.env`.
 - A provider model that no longer exists is reported as a setting to change (`CLAUDE_MODEL` / `GROQ_MODEL`).

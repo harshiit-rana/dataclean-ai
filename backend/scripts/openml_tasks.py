@@ -108,7 +108,24 @@ TABARENA: list[Task] = [
     Task(363686, "miami_housing", "regression", held_out=True),
 ]
 
-SUITES = {"amlb": TASKS, "tabarena": TABARENA}
+# A development set for numeric targets, 25 December 2026. TabArena showed the app behind FLAML on 5 of its 6
+# regressions, while the AMLB development set's four (where the app was ahead) could not show the gap, and TabArena
+# is held out and never tuned on. These are other AMLB regression tasks (study 269), fixed before any score was seen:
+# from a few hundred to about 23,000 rows, no task with a thousand or more columns, none whose forest barely beats
+# the mean (that blows up the normalised score, as cmc does), none that shares data with TabArena. Its own suite, so
+# the AMLB headline and the weekly comparison keep their meaning.
+REGRESSION_DEVELOPMENT: list[Task] = [
+    Task(359931, "sensory", "regression"),
+    Task(359945, "us_crime", "regression"),
+    Task(360945, "MIP-2016-regression", "regression"),
+    Task(359948, "SAT11-HAND-runtime-regression", "regression"),
+    Task(359936, "elevators", "regression"),
+    Task(359946, "pol", "regression"),
+    Task(359949, "house_sales", "regression"),
+    Task(359952, "house_16H", "regression"),
+]
+
+SUITES = {"amlb": TASKS, "tabarena": TABARENA, "regression_dev": REGRESSION_DEVELOPMENT}
 
 
 @dataclass
@@ -124,7 +141,7 @@ class LoadedTask:
 
 
 def by_id(task_id: int) -> Task:
-    for task in TASKS + TABARENA:
+    for task in TASKS + TABARENA + REGRESSION_DEVELOPMENT:
         if task.id == task_id:
             return task
     raise KeyError(f"Task {task_id} is not one of the benchmark's tasks.")
