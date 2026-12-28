@@ -278,7 +278,14 @@ MODELS: dict[str, ModelSpec] = {
             "regression",
             "sklearn.ensemble",
             "HistGradientBoostingRegressor",
-            {"random_state": RANDOM_STATE},
+            # More, smaller steps with a little regularisation than scikit-learn's defaults (100 steps of 0.1), and
+            # a fixed number of them: the default stops early on files over 10,000 rows using a random tenth of the
+            # rows, which ignores the groups and time order the app's own folds respect. Plain, on the 22
+            # development tasks: better on 7 of 11 numeric targets (house_16H 29,015 to 28,334, pol 4.98 to 4.58,
+            # SAT11 950 to 907), worse on MIP (+4%), us_crime and abalone (about 1%). Classes keep the defaults:
+            # there more steps made the probabilities worse on cmc and car.
+            {"random_state": RANDOM_STATE, "max_iter": 500, "learning_rate": 0.05, "l2_regularization": 1.0,
+             "early_stopping": False},
             explains_features=False,
             complexity_rank=3,
         ),
@@ -1886,7 +1893,8 @@ _COST_WEIGHTS = {
     "extra_trees_classifier": 35,
     "extra_trees_regressor": 35,
     "gradient_boosting_classifier": 25,
-    "gradient_boosting_regressor": 25,
+    # Five times the default number of steps: dearer than the classifier, still below a 200-tree forest.
+    "gradient_boosting_regressor": 35,
     # Fits every member: as dear as the dearest two families together, at most.
     "soft_voting_classifier": 65,
     "averaging_regressor": 65,

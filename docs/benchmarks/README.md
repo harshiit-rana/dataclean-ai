@@ -421,6 +421,26 @@ Better on Australian, blood-transfusion, credit-g, churn, boston, SAT11 and hous
 ahead on 5 of the 7 regression_dev tasks (mean 1.091, median 1.060), and plain gradient boosting alone has a higher
 median there (1.073) than either: the app's boosting is the next gap.
 
+## Stronger gradient boosting for numbers (28 December 2026)
+
+The app's gradient boosting for numeric targets ran on scikit-learn's defaults: 100 steps of 0.1, stopping early on
+files over 10,000 rows with a random tenth of the rows held back, which ignores the groups and time order the app's
+folds respect. Screened plainly on the 22 development tasks, 500 steps of 0.05 with a little regularisation
+(`l2_regularization=1.0`) and no early stopping was better on 7 of 11 numeric targets; for classes more steps made
+the probabilities worse (cmc, car), so classes keep the defaults. Inside the app (plain train, 2 folds, on top of
+keeping a top ensemble):
+
+| | regression_dev (7) mean / median | App vs FLAML there | AMLB development (14) mean / Brier |
+|---|---|---|---|
+| before today | 1.095 / 1.026 | 1 / 1 / 5 | 1.525 / 0.1819 |
+| top ensemble kept | 1.097 / 1.041 | | 1.532 / 0.1809 |
+| and stronger boosting | **1.100 / 1.076** | **3 / 2 / 2** | 1.532 / 0.1809 |
+| FLAML, for reference | 1.091 / 1.060 | | |
+
+Better on house_sales (110,416 to 108,503), house_16H (29,044 to 28,286), SAT11 (992 to 962), pol, elevators,
+boston (2.180 to 2.124), Moneyball and wine; worse on MIP (21,075 to 21,566, still ahead of FLAML's 22,040) and
+abalone (2.157 to 2.163). These are development tasks; the held-out confirmation is below when it has run.
+
 ## CatBoost (#144, 25 December 2026)
 
 Measured the same way as LightGBM. On its own, with its defaults and its own handling of text categories (the
