@@ -421,6 +421,33 @@ Better on Australian, blood-transfusion, credit-g, churn, boston, SAT11 and hous
 ahead on 5 of the 7 regression_dev tasks (mean 1.091, median 1.060), and plain gradient boosting alone has a higher
 median there (1.073) than either: the app's boosting is the next gap.
 
+## Held-out confirmation (28 December 2026)
+
+After the three changes of 28 December (a top ensemble is kept, stronger gradient boosting for numbers, the
+probability offsets), both held-out suites were run once at 41aade6 on GitHub (2 folds, 120 s, 4 CPUs) and not tuned
+on afterwards.
+
+TabArena (28 tasks), against 25 December:
+
+| | 25 Dec | 28 Dec |
+|---|---:|---:|
+| App (improve), mean / median | 1.064 / 1.031 | 1.099 / 1.044 |
+| FLAML, mean / median | 1.058 / 1.038 | 1.062 / 1.038 |
+| App against FLAML, win / tie / loss | 4 / 13 / 11 | 6 / 15 / 7 |
+| Brier, plain train / FLAML | 0.130 / 0.118 | 0.1162 / 0.1180 |
+
+The app moved from behind FLAML on most tasks to level (Wilcoxon p = 1.0; the Nemenyi test cannot tell the app,
+FLAML and CatBoost apart). On the three lopsided targets the plain train's Brier is now about FLAML's: seismic-bumps
+0.185 to 0.057 (FLAML 0.057), coil2000 0.133 to 0.054 (0.053), Marketing_Campaign 0.115 to 0.080 (0.079). The
+improve loop's probabilities are still worse there (0.082, 0.065, 0.097): its Brier over all tasks is 0.1194
+against the plain train's 0.1162. That is the next gap.
+
+AMLB held-out (10 tasks): app 1.140 / 1.020 against FLAML 1.137 / 1.030 (25 December: 1.138 / 1.020), 3 / 5 / 2
+(was 2 / 6 / 2); Brier 0.1403, the lowest of the eight systems (FLAML 0.1470, CatBoost 0.1476, forest 0.1519).
+
+Read plainly: level with FLAML on accuracy on both held-out suites, no longer behind it, and as good or better on
+probabilities from a plain train.
+
 ## Probabilities moved back to the real rates (28 December 2026)
 
 On TabArena the app's Brier score (0.130) was behind FLAML's (0.118) and behind the plain forest's (0.127), and
@@ -455,7 +482,7 @@ keeping a top ensemble):
 
 Better on house_sales (110,416 to 108,503), house_16H (29,044 to 28,286), SAT11 (992 to 962), pol, elevators,
 boston (2.180 to 2.124), Moneyball and wine; worse on MIP (21,075 to 21,566, still ahead of FLAML's 22,040) and
-abalone (2.157 to 2.163). These are development tasks; the held-out confirmation is below when it has run.
+abalone (2.157 to 2.163). These are development tasks; the held-out confirmation follows.
 
 ## CatBoost (#144, 25 December 2026)
 
