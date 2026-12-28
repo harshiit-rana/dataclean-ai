@@ -49,8 +49,8 @@ def test_it_never_reorders_the_classes():
 def test_each_folds_temperature_is_fitted_without_that_fold(monkeypatch):
     folds, y, _ = frame(sharpen=0.4)
     sizes = []
-    real = temperature.fit
-    monkeypatch.setattr(temperature, "fit", lambda p, t: sizes.append(len(t)) or real(p, t))
+    real = temperature.fit_with_bias
+    monkeypatch.setattr(temperature, "fit_with_bias", lambda p, t: sizes.append(len(t)) or real(p, t))
     temperature.check(folds, y, CLASSES)
     assert sizes == [720] * 5 + [900]
 
@@ -150,3 +150,63 @@ def test_the_exported_script_reproduces_the_corrected_model(three_classes, tempe
     assert done.returncode == 0, done.stderr
     chosen = next(r for r in result["results"] if r["model"] == result["best_model"])
     assert float(re.search(r"Accuracy:\s+([0-9.]+)", done.stdout).group(1)) == pytest.approx(chosen["metrics"]["accuracy"], abs=1e-4)
+
+
+
+# --- per-class offsets (28 December 2026) -------------------------------------------------------------------------------
+
+
+def _lopsided(n=3000, share=0.06, seed=3):
+    """Two answers, the rarer 6% of rows, and probabilities pushed towards 50:50 the way balanced class weights push
+    them: every row's odds multiplied by the inverse of the class ratio."""
+    rng = np.random.default_rng(seed)
+    y = (rng.random(n) < share).astype(int)
+    true_logit = np.log(share / (1 - share)) + 2.0 * (y - share) + rng.normal(0, 1.0, n)
+    weighted = true_logit + np.log((1 - share) / share)
+    p1 = 1 / (1 + np.exp(-weighted))
+    return np.column_stack([1 - p1, p1]), y
+
+
+def test_an_offset_moves_balanced_probabilities_back_to_the_real_rate():
+    p, y = _lopsided()
+    t_only = temperature.scaled(p, temperature.fit(p, y))
+    t, bias = temperature.fit_with_bias(p, y)
+    corrected = temperature.scaled(p, t, bias)
+    assert temperature._log_loss(corrected, y) < 0.9 * temperature._log_loss(t_only, y)
+    assert abs(corrected[:, 1].mean() - y.mean()) < 0.01  # states the real rate on average
+    assert p[:, 1].mean() > 2 * y.mean()  # the weighted model did not
+
+
+def test_the_offsets_never_reorder_two_answers():
+    p, y = _lopsided()
+    t, bias = temperature.fit_with_bias(p, y)
+    corrected = temperature.scaled(p, t, bias)
+    order = np.argsort(p[:, 1], kind="stable")
+    assert np.all(np.diff(corrected[order, 1]) >= -1e-12)
+
+
+def test_the_estimator_keeps_the_uncorrected_models_answers():
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import StratifiedKFold
+
+    rng = np.random.default_rng(5)
+    X = rng.normal(size=(1500, 3))
+    y = np.where(X[:, 0] + rng.normal(0, 1, 1500) > 2.0, "yes", "no")  # about 6% yes
+    base = LogisticRegression(class_weight="balanced", max_iter=1000)
+    wrapped = temperature.TemperatureScaled(base, cv=StratifiedKFold(5, shuffle=True, random_state=0)).fit(X, y)
+    plain = LogisticRegression(class_weight="balanced", max_iter=1000).fit(X, y)
+    assert (wrapped.predict(X) == plain.predict(X)).all()  # the balanced weighting still decides
+    yes = list(wrapped.classes_).index("yes")
+    assert abs(wrapped.predict_proba(X)[:, yes].mean() - (y == "yes").mean()) < 0.02
+    assert plain.predict_proba(X)[:, yes].mean() > 2 * (y == "yes").mean()
+
+
+def test_a_model_saved_before_the_offsets_still_predicts():
+    from sklearn.linear_model import LogisticRegression
+
+    X = np.random.default_rng(1).normal(size=(200, 2))
+    y = np.where(X[:, 0] > 0, "a", "b")
+    old = temperature.TemperatureScaled(LogisticRegression())
+    old.estimator_ = LogisticRegression().fit(X, y)
+    old.classes_, old.temperature_ = old.estimator_.classes_, 1.3  # no bias_
+    assert np.allclose(old.predict_proba(X).sum(axis=1), 1.0)

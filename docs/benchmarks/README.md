@@ -421,6 +421,22 @@ Better on Australian, blood-transfusion, credit-g, churn, boston, SAT11 and hous
 ahead on 5 of the 7 regression_dev tasks (mean 1.091, median 1.060), and plain gradient boosting alone has a higher
 median there (1.073) than either: the app's boosting is the next gap.
 
+## Probabilities moved back to the real rates (28 December 2026)
+
+On TabArena the app's Brier score (0.130) was behind FLAML's (0.118) and behind the plain forest's (0.127), and
+almost all of it came from the most lopsided targets: seismic-bumps 0.185 against the forest's 0.058, coil2000
+0.133 against 0.061, Marketing_Campaign 0.115 against 0.092. The app weights classes so the rare answer is not
+ignored (#140), which also moves its probabilities away from how often that answer really happens. The temperature
+correction (#146) is one number and cannot shift them back. It now fits one offset per class with the temperature
+(for two answers, Platt's correction), under the same nested check and the same bar (1% lower log loss on out-of-fold
+predictions, on two folds in three). The answer a row is given is still the uncorrected model's, so the weighting
+keeps deciding; with two answers the correction is monotone and AUC cannot move.
+
+AMLB development tasks (plain train, 2 folds): Brier 0.1809 to 0.1758, mean normalised score 1.532 to 1.562; AUC
+unchanged on all six binaries. kc1 (15% rare) Brier 0.1050 to 0.0928, now better than the forest's 0.0952;
+blood-transfusion 0.1778 to 0.1460; credit-g 0.1599 to 0.1553; log loss on cmc 0.926 to 0.918 and vehicle 0.404 to
+0.400. Worse on none.
+
 ## Stronger gradient boosting for numbers (28 December 2026)
 
 The app's gradient boosting for numeric targets ran on scikit-learn's defaults: 100 steps of 0.1, stopping early on

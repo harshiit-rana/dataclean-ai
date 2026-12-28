@@ -210,6 +210,9 @@ function Adjusted({ report }: { report: CalibrationReport }) {
     { label: "Accuracy", key: "accuracy" },
   ];
   const sharpened = check ? check.temperature < 1 : null;
+  // Offsets (since 28 Dec 2026) shift each answer's probabilities towards how often it really happens: what balanced
+  // class weights push them away from on lopsided targets. Worth saying only when they moved anything visibly.
+  const shifted = (check?.bias ?? []).some((b) => Math.abs(b) >= 0.05);
   return (
     <Card className="border-emerald-500/30">
       <CardHeader>
@@ -223,6 +226,9 @@ function Adjusted({ report }: { report: CalibrationReport }) {
           {check
             ? ` (temperature ${check.temperature.toFixed(2)}): on predictions for rows it had not been fitted on, this lowered the log loss from ${check.log_loss_before.toFixed(3)} to ${check.log_loss_after.toFixed(3)}, and on ${check.folds_better} of ${check.folds} folds.`
             : "."}{" "}
+          {shifted
+            ? "They were also moved towards how often each answer really happens, which the weighting that keeps rare answers from being ignored pushes them away from. "
+            : ""}
           It never changes which answer a row is given.
         </p>
       </CardHeader>

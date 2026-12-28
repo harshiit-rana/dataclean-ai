@@ -667,6 +667,8 @@ export interface CalibrationReport {
   /** The out-of-fold check behind an automatic adjustment. */
   check?: {
     temperature: number;
+    /** One offset per class, the first 0 (since 28 Dec 2026): moves the probabilities towards how often each answer happens. */
+    bias?: number[];
     folds_better: number;
     folds: number;
     log_loss_before: number;

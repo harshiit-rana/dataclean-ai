@@ -265,4 +265,20 @@ describe("CalibrationCard — the automatic adjustment (#146)", () => {
     expect(screen.getByText(/never changes which answer a row is given/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("says the probabilities were moved towards the real rates when the offsets moved them (28 Dec 2026)", () => {
+    const report = {
+      method: "temperature" as const, requested: "none" as const, automatic: true, refused_because: null, recommended: false,
+      options: {}, folds: 5, ensemble: false, fitted_on: "cross-validation over 5 folds of the 600 training rows",
+      before: { log_loss: 0.35 }, after: { log_loss: 0.29 },
+    };
+    const { unmount } = render(
+      <CalibrationCard report={{ ...report, check: { temperature: 1.1, bias: [0, -1.9], folds_better: 5, folds: 5, log_loss_before: 0.35, log_loss_after: 0.29, applied: true } }} />
+    );
+    expect(screen.getByText(/moved towards how often each answer really happens/)).toBeInTheDocument();
+    expect(screen.getByText(/never changes which answer a row is given/)).toBeInTheDocument();
+    unmount();
+    render(<CalibrationCard report={{ ...report, check: { temperature: 1.1, bias: [0, 0.01], folds_better: 5, folds: 5, log_loss_before: 0.35, log_loss_after: 0.29, applied: true } }} />);
+    expect(screen.queryByText(/moved towards how often/)).not.toBeInTheDocument();
+  });
 });

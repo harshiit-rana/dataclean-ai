@@ -3051,7 +3051,8 @@ def train_candidates(
     uncalibrated = dict(best["metrics"])
     uncalibrated_points = best["diagnostics"].get("calibration")
     # When nothing was asked for and temperature scaling lowered the log loss on out-of-fold predictions (#146), the
-    # app corrects the probabilities itself: one number, which never changes the answer a row is given.
+    # app corrects the probabilities itself: a temperature and per-class offsets, which never change the answer a row
+    # is given (temperature.py).
     automatic_temperature = (selection.get("temperature") or {}) if calibration == "none" else {}
     # Not on a date split: its folds validate only the later rows, and the correction needs every row predicted once.
     if automatic_temperature.get("applied") and task == "classification" and split_strategy != "time":

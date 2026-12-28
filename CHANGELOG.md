@@ -27,6 +27,9 @@ Versions follow [semantic versioning](https://semver.org). The version is set in
 - **Probabilities corrected automatically when it helps** (#146): one temperature, checked on out-of-fold
   predictions; never changes an answer. Many-class results report log loss.
 - **Two sample files to try** on the upload page, for anyone without a file to hand.
+- **Probabilities moved back to the real rates**: the automatic correction now fits one offset per class as well as
+  a temperature, undoing what balanced class weights do to the stated probabilities on lopsided targets, without
+  changing any answer. Development Brier 0.1809 to 0.1758; kc1 0.1050 to 0.0928.
 - **Stronger gradient boosting for numeric targets**: 500 steps of 0.05 with light regularisation and no random
   early-stopping split (which ignored groups and time order). On the regression development tasks the app moved
   from behind FLAML on 5 of 7 to ahead on 3, level on 2.

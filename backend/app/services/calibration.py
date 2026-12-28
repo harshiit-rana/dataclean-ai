@@ -36,8 +36,9 @@ from app.services import tuning
 logger = logging.getLogger(__name__)
 
 METHODS = ("sigmoid", "isotonic")
-# Applied by the app itself, never offered as a choice: one number that softens or sharpens every probability, which
-# never changes the answer a row is given, used when it lowers the log loss on out-of-fold predictions (#146).
+# Applied by the app itself, never offered as a choice: one number that softens or sharpens every probability, and
+# one offset per class that moves them towards how often each answer happens (temperature.py). It never changes the
+# answer a row is given, and is used when it lowers the log loss on out-of-fold predictions (#146).
 TEMPERATURE = "temperature"
 
 # Probabilities this far from what happened, on average, are worth offering to fix. Five
