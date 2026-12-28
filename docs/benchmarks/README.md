@@ -476,6 +476,16 @@ effect. Not kept (ADR 0003): a dependency of about 100 MB, and an install line i
 measured gain. It stays here as the `catboost` system (installed by requirements-benchmark.txt), for a benchmark
 with more rows or more text categories, where its own category handling would count for more.
 
+**Measured again, 28 December 2026**, after the selection change that keeps a top ensemble (CatBoost's first trial
+was under the old rule, which handed ensembles back to simpler members). As a candidate in the plain train, on top
+of the stronger gradient boosting and the probability offsets: better on 10 of 12 numeric development targets,
+usually by about 1% (boston 2.124 to 1.981, elevators 0.00202 to 0.00195, us_crime 0.1356 to 0.1336, house_16H
+28,286 to 28,035), slightly worse on wine (+0.2%) and sensory; about level on classes (AUC within 0.005 either
+way; AMLB development mean 1.562 to 1.565). The cost: training took 32-35% longer on every task, classes
+included, and the package is 330 MB installed, with plotly, graphviz and matplotlib. Not kept for now: about 1% on
+numbers does not yet earn that for every user. If the held-out regressions still trail FLAML, the form to try is an
+optional extra for numeric targets only, used when catboost is installed.
+
 ## What was not done, and why
 
 **MLE-bench** ([OpenAI, 2024](https://openai.com/index/mle-bench/)) scores AI agents on 75 Kaggle competitions by
