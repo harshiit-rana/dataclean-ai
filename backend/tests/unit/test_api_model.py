@@ -825,6 +825,8 @@ class TestAKeptSettingSurvivesTheRebuild:
 
         directory = session_dir(get_settings().upload_dir, session_id)
         fitted = joblib.load(model_store.pipeline_path(directory))
+        # Since 28 Dec 2026 the rebuild gets the automatic probability correction too, which wraps the pipeline.
+        fitted = getattr(fitted, "estimator_", fitted)
         assert fitted.named_steps["model"].C == 0.1
         assert fitted.named_steps["model"].class_weight is None
 

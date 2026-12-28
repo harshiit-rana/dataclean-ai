@@ -27,6 +27,9 @@ Versions follow [semantic versioning](https://semver.org). The version is set in
 - **Probabilities corrected automatically when it helps** (#146): one temperature, checked on out-of-fold
   predictions; never changes an answer. Many-class results report log loss.
 - **Two sample files to try** on the upload page, for anyone without a file to hand.
+- **Improve now gets the automatic probability correction**: a train with one model (the improvement loop's final
+  rebuild, and so every "Improve" result) returned before the out-of-fold temperature check and kept uncorrected
+  probabilities. Development Brier for Improve on kc1 0.1119 to 0.0928, blood-transfusion 0.1778 to 0.1460.
 - **Probabilities moved back to the real rates**: the automatic correction now fits one offset per class as well as
   a temperature, undoing what balanced class weights do to the stated probabilities on lopsided targets, without
   changing any answer. Development Brier 0.1809 to 0.1758; kc1 0.1050 to 0.0928.

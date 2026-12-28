@@ -2476,6 +2476,24 @@ def runner_up_comparison(scores: dict[str, dict], chosen: str, highest_scorer: s
     }
 
 
+def _only_candidate_temperature(name, build_for, X_train, y_train, groups, folds, max_rows) -> dict | None:
+    """The temperature check for a train with one candidate: its out-of-fold probabilities over the same folds and
+    sample the comparison would use. None when it cannot be cross-validated."""
+    from app.services import tuning
+
+    try:
+        X_s, y_s, g_s, _ = selection_sample(X_train, y_train, groups, "classification", max_rows)
+        found = tuning.score_config(
+            build_for(name), X_s, y_s, "classification", folds=folds, groups=g_s, keep_predictions=True,
+        )
+    except Exception:  # noqa: BLE001 -- a refinement, never a reason to fail a train
+        logger.warning("The one-candidate temperature check could not cross-validate", exc_info=True)
+        return None
+    if found is None or not found.predictions:
+        return None
+    return _temperature_check(name, None, {name: list(found.predictions)}, y_s, "classification")
+
+
 def choose_on_training_folds(
     trained, build_for, X_train, y_train, task: str, *, groups=None, ordered: bool = False,
     max_rows: int | None = None,
@@ -2502,8 +2520,9 @@ def choose_on_training_folds(
 
     order = {name: i for i, name in enumerate(MODELS)}
     ranked = sorted(trained, key=lambda r: order.get(r["model"], len(order)))
+    folds = SELECTION_FOLDS_LARGE if len(X_train) > ROWS_FOR_FEWER_SELECTION_FOLDS else tuning.CV_FOLDS
     if len(ranked) == 1:
-        return {
+        only = {
             "chosen": ranked[0]["model"],
             "method": "only_candidate",
             "metric": None,
@@ -2511,8 +2530,16 @@ def choose_on_training_folds(
             "scores": {},
             "chosen_on": "the only model trained",
         }
+        # Nothing to choose, but the probabilities still get the out-of-fold temperature check (#146). Without it
+        # every one-model train -- the improvement loop's final rebuild among them -- kept the class-weighted
+        # probabilities: on the AMLB development tasks its Brier was the uncorrected one on every task (kc1 0.112
+        # against the plain train's 0.093).
+        if task == "classification" and not ordered:
+            only["temperature"] = _only_candidate_temperature(
+                ranked[0]["model"], build_for, X_train, y_train, groups, folds, max_rows
+            )
+        return only
 
-    folds = SELECTION_FOLDS_LARGE if len(X_train) > ROWS_FOR_FEWER_SELECTION_FOLDS else tuning.CV_FOLDS
     available = len(X_train)
     # On a big file the comparison may be made on a sample (`max_rows`, set by the processing limit); the
     # folds, and so the number of fits, still follow the size of the whole file.

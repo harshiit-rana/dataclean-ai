@@ -210,3 +210,29 @@ def test_a_model_saved_before_the_offsets_still_predicts():
     old.estimator_ = LogisticRegression().fit(X, y)
     old.classes_, old.temperature_ = old.estimator_.classes_, 1.3  # no bias_
     assert np.allclose(old.predict_proba(X).sum(axis=1), 1.0)
+
+
+# --- a train with one model (28 December 2026) ---------------------------------------------------------------------
+
+
+def test_a_one_model_train_gets_the_check_too(three_classes):
+    """The improvement loop's final rebuild trains one model. It returned before the check, so its probabilities
+    were never corrected: on AMLB's development tasks its Brier was the uncorrected one on every task."""
+    result = modeling.train_candidates(
+        three_classes, target_column="outcome", task="classification", model_names=["logistic_regression"],
+        include_deep_diagnostics=False,
+    )
+    check = result["selection"]["temperature"]
+    assert result["selection"]["method"] == "only_candidate"
+    assert check is not None and check["folds"] >= 2
+    assert ((result.get("calibration") or {}).get("method") == "temperature") == check["applied"]
+
+
+def test_a_one_model_train_applies_it_when_the_check_says_so(three_classes, temperature_helps):
+    result = modeling.train_candidates(
+        three_classes, target_column="outcome", task="classification", model_names=["logistic_regression"],
+        include_deep_diagnostics=False,
+    )
+    assert result["calibration"]["method"] == "temperature" and result["calibration"]["automatic"] is True
+    assert isinstance(next(r for r in result["results"] if r["model"] == "logistic_regression")["pipeline"],
+                      temperature.TemperatureScaled)

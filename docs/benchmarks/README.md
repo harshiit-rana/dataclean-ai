@@ -439,8 +439,11 @@ TabArena (28 tasks), against 25 December:
 The app moved from behind FLAML on most tasks to level (Wilcoxon p = 1.0; the Nemenyi test cannot tell the app,
 FLAML and CatBoost apart). On the three lopsided targets the plain train's Brier is now about FLAML's: seismic-bumps
 0.185 to 0.057 (FLAML 0.057), coil2000 0.133 to 0.054 (0.053), Marketing_Campaign 0.115 to 0.080 (0.079). The
-improve loop's probabilities are still worse there (0.082, 0.065, 0.097): its Brier over all tasks is 0.1194
-against the plain train's 0.1162. That is the next gap.
+improve loop's probabilities were still worse there (0.082, 0.065, 0.097): its Brier over all tasks was 0.1194
+against the plain train's 0.1162. The cause was a bug, fixed the next day: a train with one model, which is what
+the loop's final rebuild is, returned before the probability check. After the fix, on the AMLB development tasks,
+the loop's Brier equals the plain train's on all six binaries (kc1 0.1119 to 0.0928, blood-transfusion 0.1778 to
+0.1460), with AUC unchanged. The held-out suites were not re-run for it.
 
 AMLB held-out (10 tasks): app 1.140 / 1.020 against FLAML 1.137 / 1.030 (25 December: 1.138 / 1.020), 3 / 5 / 2
 (was 2 / 6 / 2); Brier 0.1403, the lowest of the eight systems (FLAML 0.1470, CatBoost 0.1476, forest 0.1519).

@@ -222,7 +222,9 @@ class TestWhatTheScriptSays:
         assert "import StratifiedKFold" in script
         assert "GroupKFold" not in script and "TimeSeriesSplit" not in script
 
-    def test_the_uncalibrated_script_has_no_calibration_in_it(self):
+    def test_the_uncalibrated_script_has_no_calibration_in_it(self, monkeypatch):
+        # Nothing asked for and the automatic correction (#146) switched off: a model with no calibration at all.
+        monkeypatch.setattr(modeling, "_temperature_check", lambda *a, **k: None)
         script = self.script(method="none")
         assert "CalibratedClassifierCV" not in script and "base_pipeline" not in script
         assert "KFold" not in script
@@ -257,5 +259,6 @@ class TestThePredictionSnippet:
         assert "calibrated (sigmoid)" in snippet and "fitted on the training rows only" in snippet
         assert "0.50 line" in snippet
 
-    def test_an_uncalibrated_model_has_no_such_note(self):
+    def test_an_uncalibrated_model_has_no_such_note(self, monkeypatch):
+        monkeypatch.setattr(modeling, "_temperature_check", lambda *a, **k: None)  # the automatic one off too
         assert "calibrated" not in model_export.build_prediction_snippet(train(lopsided(), method="none"))
